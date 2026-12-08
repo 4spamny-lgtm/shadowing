@@ -236,35 +236,56 @@ def supadata_transcript(url, language):
 
 
 def timed_chunks_to_words(chunks):
-    """구간 단위 타임스탬프를 기존 words 구조로 변환.
+    """Keep original chunk/token order; distribute time inside non-overlapping spans.
 
-    API는 단어별 시각을 제공하지 않으므로 단어 길이에 비례해 추정합니다.
+    A time overlap does not imply repeated speech. Never interleave or delete
+    words based on estimated timestamps. Exact duplicate chunks are ignored.
     """
-    result = []
+    import math
+    blocks, seen = [], set()
     for chunk in chunks:
         if not isinstance(chunk, dict):
             continue
-        text = NOISE.sub(" ", html.unescape(str(chunk.get("text", "")))).strip()
-        toks = text.split()
+        toks = NOISE.sub(" ", html.unescape(str(chunk.get("text", "")))).split()
         if not toks:
             continue
-        st = float(chunk.get("offset", 0)) / 1000.0
-        dur = float(chunk.get("duration", 0)) / 1000.0
-        if dur <= 0 or st < 0:
+        st = float(chunk.get("offset", 0)) / 1000
+        dur = float(chunk.get("duration", 0)) / 1000
+        if not math.isfinite(st) or not math.isfinite(dur) or st < 0 or dur <= 0:
+            raise ValueError("Invalid caption timestamp")
+        key = (st, dur, tuple(toks))
+        if key in seen:
             continue
-        total = sum(max(1, len(t)) for t in toks)
-        cursor = st
-        for i, token in enumerate(toks):
-            en = st + dur if i == len(toks) - 1 else cursor + dur * max(1, len(token)) / total
-            result.append([token, cursor, max(cursor + 0.01, en)])
-            cursor = en
-    result.sort(key=lambda w: w[1])
-    for i in range(len(result) - 1):
-        result[i][2] = min(result[i][2], max(result[i][1] + 0.01, result[i + 1][1]))
+        seen.add(key)
+        blocks.append((st, st + dur, toks))
+    # Stable chunk-level ordering only; tokens from one chunk stay together.
+    blocks.sort(key=lambda x: x[0])
+    result = []
+    cursor = 0.0
+    for i, (st, en, toks) in enumerate(blocks):
+        start = max(st, cursor)
+        if i + 1 < len(blocks):
+            en = min(en, blocks[i + 1][0])
+        end = max(en, start + 0.02 * len(toks))
+        total = sum(len(t) for t in toks)
+        cursor = start
+        for j, token in enumerate(toks):
+            nxt = end if j == len(toks) - 1 else cursor + (end-start)*len(token)/total
+            result.append([token, cursor, nxt])
+            cursor = nxt
     return result
 
 
 def get_supadata_video(url, language):
+    video_id = extract_video_id(url)
+    cache_dir = BASE / ".caption-cache"
+    cache_path = cache_dir / f"{video_id}-{language}-native.json"
+    if cache_path.exists():
+        cached = json.loads(cache_path.read_text(encoding="utf-8"))
+        words = timed_chunks_to_words(cached["transcript"]["content"])
+        if not words:
+            raise RuntimeError("Cached transcript is empty; remove the cache file to refresh.")
+        return cached["info"], words, cached["transcript"].get("lang") or language
     transcript = supadata_transcript(url, language)
     words = timed_chunks_to_words(transcript["content"])
     if not words:
@@ -281,6 +302,10 @@ def get_supadata_video(url, language):
     except Exception as e:
         print(f"  메타데이터 생략(자막 등록은 계속): {e}")
     info = {"id": video_id, "title": title, "channel": channel, "duration": duration}
+    cache_dir.mkdir(exist_ok=True)
+    temp = cache_path.with_suffix(".tmp")
+    temp.write_text(json.dumps({"transcript": transcript, "info": info}, ensure_ascii=False), encoding="utf-8")
+    temp.replace(cache_path)
     return info, words, transcript.get("lang") or language
 
 
@@ -341,7 +366,7 @@ def segment_rules(words):
         if i == n - 1:
             cut = True
         elif use_punct:
-            cut = bool(SENT_END.search(words[i][0])) or gap_after(words, i) >= 1.5
+            cut = bool(SENT_END.search(words[i][0]))
         else:
             cut = gap_after(words, i) >= PAUSE_GAP
         if cut:
@@ -379,7 +404,7 @@ def segment_local(words, model):
     i = 0
     while i < n:
         j = min(n, i + LOCAL_ACCEPT + LOCAL_CONTEXT)
-        chunk = [PUNCT.sub("", w[0]) or w[0] for w in words[i:j]]
+        chunk = [re.sub(r"[.,;:!?]+$", "", w[0]) or w[0] for w in words[i:j]]
         accept = (j - i) if j == n else LOCAL_ACCEPT
         try:
             pred = model.predict(chunk)
@@ -397,7 +422,7 @@ def segment_local(words, model):
 
     ranges, a, toks = [], 0, []
     for k in range(n):
-        base = PUNCT.sub("", words[k][0]) or words[k][0]
+        base = re.sub(r"[.,;:!?]+$", "", words[k][0]) or words[k][0]
         if base.lower() == "i" or base.lower().startswith("i'"):
             base = "I" + base[1:]
         lab = labels[k]
@@ -662,8 +687,13 @@ def process_video(url, seg, force):
     else:
         ranges, method = segment_rules(words), "rules"
 
-    ranges = merge_short(words, ranges)
-    ranges = split_long(words, ranges)
+    # Complete sentences take precedence over word-count targets. Only the
+    # no-punctuation pause fallback needs the old length heuristics.
+    if method == "rules" and not has_punct(words):
+        ranges = merge_short(words, ranges)
+        ranges = split_long(words, ranges)
+    if [i for r in ranges for i in range(r["a"], r["b"]+1)] != list(range(len(words))):
+        raise RuntimeError("Sentence ranges lost or reordered words; not saving.")
 
     sentences = []
     prev = ""
@@ -678,8 +708,7 @@ def process_video(url, seg, force):
         })
 
     if not sentences:
-        print("  유효한 자막 문장이 없어 등록하지 않습니다.")
-        return True
+        raise RuntimeError("유효한 자막 문장이 없어 등록하지 않습니다.")
 
     doc = {
         "id": vid,
@@ -691,10 +720,30 @@ def process_video(url, seg, force):
         "created": datetime.now().isoformat(timespec="seconds"),
         "sentences": sentences,
     }
+    # Keep previously translated languages only when every sentence is unchanged.
+    if out_path.exists():
+        old = json.loads(out_path.read_text(encoding="utf-8-sig"))
+        if [x.get("text") for x in old.get("sentences", [])] == [x["text"] for x in sentences]:
+            if "translations" in old:
+                doc["translations"] = old["translations"]
+        elif not seg.get("preview"):
+            backup = BASE / ".caption-cache" / "backups"
+            backup.mkdir(parents=True, exist_ok=True)
+            import shutil
+            shutil.copyfile(out_path, backup / f"{vid}-{time.time_ns()}.json")
+        doc["created"] = old.get("created", doc["created"])
+    if seg.get("preview"):
+        preview = BASE / ".caption-cache" / f"{vid}-preview.json"
+        preview.parent.mkdir(exist_ok=True)
+        preview.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"Preview only: {preview}")
+        return True
     text = json.dumps(doc, ensure_ascii=False, indent=1)
     # 단어 하나를 한 줄로 모아 파일을 짧고 보기 좋게
     text = re.sub(r'\[\s*("(?:[^"\\]|\\.)*"),\s*([-\d.]+),\s*([-\d.]+)\s*\]', r"[\1, \2, \3]", text)
-    out_path.write_text(text, encoding="utf-8")
+    temp = out_path.with_suffix(".tmp")
+    temp.write_text(text, encoding="utf-8")
+    temp.replace(out_path)
     print(f"  ✓ 문장 {len(sentences)}개 ({method}) → videos/{vid}.json")
     return True
 
@@ -749,15 +798,18 @@ def main():
     ap.add_argument("--seg", choices=["local", "rules", "claude"], default="local",
                     help="문장 나누기 방식 (기본: local)")
     ap.add_argument("--model", default=DEFAULT_MODEL, help="--seg claude일 때 사용할 모델")
+    ap.add_argument("--preview", action="store_true", help="Save preview outside videos; do not publish or translate")
     ap.add_argument("--force", action="store_true", help="이미 처리한 영상도 다시 처리")
     ap.add_argument("--lang", choices=["en","ja","zh","es","fr","de"], default="en", help="추출할 원어 자막 언어")
     args = ap.parse_args()
 
+    if args.preview and args.queue:
+        ap.error("--preview cannot be used with --queue")
     load_dotenv()
     OUT_DIR.mkdir(exist_ok=True)
 
     seg = {"mode": args.seg, "model": args.model, "lang": args.lang, "client": None,
-           "local": None, "local_failed": False}
+           "local": None, "local_failed": False, "preview": args.preview}
 
     if args.seg == "claude":
         key = os.environ.get("ANTHROPIC_API_KEY")
@@ -781,14 +833,15 @@ def main():
     if not uniq:
         print("처리할 주소가 없습니다.")
 
-    failed = [u for u in uniq if not run_input(u, seg, args.force)]
+    failed = [u for u in uniq if not run_input(u, seg, args.force or args.preview)]
 
     if args.queue:
         write_queue(failed)
         if failed:
             print(f"\n처리하지 못한 주소 {len(failed)}개는 queue.txt에 남겨 두었습니다.")
 
-    update_index()
+    if not args.preview:
+        update_index()
     return 0 if not failed else 2
 
 

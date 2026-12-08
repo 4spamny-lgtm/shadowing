@@ -42,3 +42,20 @@ with tempfile.TemporaryDirectory() as td:
         assert saved['sentences'] and saved['sentences'][0]['words']
     mod.OUT_DIR = original_out
 print('OK: 기존 웹앱 호환 JSON 파일 생성')
+
+# Overlapping caption blocks must never interleave their words.
+chunks2 = [dict(text='I go to school.', offset=0, duration=4000),
+           dict(text='I like English.', offset=1500, duration=3000)]
+w = mod.timed_chunks_to_words(chunks2 + [chunks2[-1]])
+assert ' '.join(x[0] for x in w) == 'I go to school. I like English.'
+assert all(x[2] > x[1] for x in w)
+assert all(a[2] <= b[1] for a,b in zip(w,w[1:]))
+# Long complete sentence and short complete sentence survive processing.
+long = ' '.join(['word']*35)+'.'
+w = mod.timed_chunks_to_words([dict(text=long+' Thank you.',offset=0,duration=15000)])
+with tempfile.TemporaryDirectory() as td:
+    with patch.object(mod,'OUT_DIR',Path(td)), patch.dict(os.environ,{'SHADOW_CAPTION_PROVIDER':'supadata'}), patch.object(mod,'get_supadata_video',return_value=(fake[0],w,'en')):
+        assert mod.process_video('https://youtu.be/dkreokWH-04',seg,False)
+        doc=__import__('json').loads((Path(td)/'dkreokWH-04.json').read_text())
+        assert [len(x['words']) for x in doc['sentences']]==[35,2]
+print('OK: overlapping chunks, exact duplicates, complete long/short sentences')
