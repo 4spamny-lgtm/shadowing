@@ -30,6 +30,8 @@ jobs:
     steps:
       - name: 저장소 받기
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: 처리할 주소 확인
         id: check
@@ -60,6 +62,14 @@ jobs:
         with:
           path: ~/.cache/huggingface
           key: punct-model-v1
+
+      - name: 원본 자막 캐시
+        if: steps.check.outputs.run == 'true'
+        uses: actions/cache@v4
+        with:
+          path: .caption-cache/*-native.json
+          key: shadow-caption-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: shadow-caption-v1-
 
       - name: 패키지 설치
         if: steps.check.outputs.run == 'true'
