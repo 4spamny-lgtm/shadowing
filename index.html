@@ -292,6 +292,7 @@ textarea{resize:vertical}
     <button id="repBtn"></button>
     <button id="rateBtn"></button>
     <button id="fileBtn" class="hidden">📂 영상 파일 변경</button>
+    <button id="csvBtn" type="button">CSV 내보내기</button>
     <button id="setBtn">⚙&#xFE0E; 설정</button>
   </div>
   <div id="mobileJump" class="mobileJump hidden" aria-label="문장 이동">
@@ -1456,6 +1457,31 @@ function buildDoc() {
   return out;
 }
 
+// Export current edited sentences, without network/API requests.
+function csvCell(value) {
+  let text = String(value ?? '');
+  // Prevent spreadsheet formula interpretation of untrusted subtitle text.
+  if (/^[\s\uFEFF]*[=+\-@]|^[\t\r\n]/.test(text)) text = "'" + text;
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+function buildSubtitleCsv(sentences) {
+  const rows = [['한국어 번역', '영어 자막']];
+  sentences.forEach(s => rows.push([s.tr?.ko ?? '', s.text]));
+  return '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+function exportSubtitleCsv() {
+  if (!doc || !sents.length) { toast('영상을 먼저 열어 주세요.'); return; }
+  const lang = 'ko';
+  const blob = new Blob([buildSubtitleCsv(sents)], { type: 'text/csv;charset=utf-8' });
+  const name = (doc.title || vid || 'subtitles').replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').slice(0, 100);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name + '-' + lang + '.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  toast('CSV 내보내기 · ' + sents.length + '개 문장');
+}
+
 function exportJson() {
   if (!doc) { toast('영상을 연 상태에서 사용할 수 있어요.'); return; }
   const out = buildDoc();
@@ -1834,6 +1860,7 @@ bind('#sPadB', 'padBefore', Number); bind('#sPadA', 'padAfter', Number); bind('#
 $('#sEdit').addEventListener('change', e => { editMode = e.target.value === '1'; splitting = false; textEditing = false; renderCur(); });
 $('#syncBtn').onclick = syncEdits;
 $('#exportBtn').onclick = exportJson;
+$('#csvBtn').onclick = exportSubtitleCsv;
 $('#resetBtn').onclick = resetEdits;
 
 // GitHub 연결 설정
