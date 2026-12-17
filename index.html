@@ -207,6 +207,13 @@ textarea{resize:vertical}
 .secTitle{margin:16px 0 0;font-size:14px;color:var(--sub)}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);
   background:rgba(0,0,0,.88);color:#fff;padding:10px 14px;border-radius:10px;font-size:14px;z-index:20;max-width:90vw;text-align:center;line-height:1.5}
+
+/* 통합 메인으로 이동 — 기존 앱 내부 홈과 별도 */
+.english-portal-link{display:inline-flex;align-items:center;justify-content:center;flex:none;width:34px;height:34px;box-sizing:border-box;border:1px solid currentColor;border-radius:9px;color:inherit;opacity:.72;text-decoration:none;vertical-align:middle;background:transparent;cursor:pointer;margin:0;padding:0;line-height:1}
+.english-portal-link:hover,.english-portal-link:focus-visible{opacity:1;outline:2px solid currentColor;outline-offset:2px}
+.english-portal-link svg{width:19px;height:19px;display:block;pointer-events:none}
+.english-portal-heading{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.english-portal-heading h1{margin-bottom:0}
 </style>
 </head>
 <body>
@@ -215,6 +222,7 @@ textarea{resize:vertical}
 <!-- 영상 목록 화면 -->
 <div id="listScreen" class="hidden">
   <div class="listHead">
+    <a class="english-portal-link" href="/" title="통합 메인으로 이동" aria-label="통합 메인으로 이동"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></a>
     <h1>쉐도잉</h1>
     <button id="refreshBtn" title="새로고침">↻</button>
     <button id="addBtn">+ 영상 추가</button>
@@ -227,6 +235,7 @@ textarea{resize:vertical}
 <!-- 쉐도잉 화면 -->
 <div id="playerScreen" class="hidden">
   <div class="head">
+    <a class="english-portal-link" href="/" title="통합 메인으로 이동" aria-label="통합 메인으로 이동"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></a>
     <button id="backBtn">‹ 목록</button>
     <div class="ttl" id="ttl"></div>
     <span id="editBadge" class="badge hidden">이 기기에서 편집됨</span>
