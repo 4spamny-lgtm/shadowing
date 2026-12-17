@@ -397,6 +397,14 @@ textarea{resize:vertical}
 <div id="toast" class="hidden"></div>
 
 <script>
+const STUDY_LANG = ['en','ja','es','zh'].includes(new URLSearchParams(location.search).get('lang')) ? new URLSearchParams(location.search).get('lang') : 'en';
+const STUDY_LOCALE = {en:'en-US',ja:'ja-JP',es:'es-ES',zh:'zh-CN'}[STUDY_LANG];
+const STUDY_LABEL = {en:'English',ja:'日本語',es:'Español',zh:'中文'}[STUDY_LANG];
+const studyKey = k => STUDY_LANG === 'en' ? String(k) : 'lang:'+STUDY_LANG+':'+String(k);
+const studyStorage = {getItem:k=>window.localStorage.getItem(studyKey(k)),setItem:(k,v)=>window.localStorage.setItem(studyKey(k),v),removeItem:k=>window.localStorage.removeItem(studyKey(k))};
+document.querySelectorAll('a.english-portal-link').forEach(a=>a.href='/?lang='+STUDY_LANG);
+if(STUDY_LANG!=='en') { const label=document.createElement('div');label.textContent=STUDY_LABEL+' · 자료 분리 시험판';label.style.cssText='padding:6px 12px;text-align:center;font:600 13px system-ui;color:inherit';document.body.prepend(label); }
+
 (() => {
 'use strict';
 
@@ -407,9 +415,9 @@ const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2,
 
 // 이 기기의 브라우저에 설정·진행 위치·편집 내용을 저장
 const store = {
-  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
-  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  get(k, d) { try { const v = studyStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { studyStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { studyStorage.removeItem(k); } catch (e) {} }
 };
 
 let toastTimer;
@@ -446,12 +454,13 @@ function guessRepo() {
   return seg && !seg.endsWith('.html') ? `${owner}/${seg}` : `${owner}/${h}`;
 }
 const ghCfg = () => Object.assign({ repo: guessRepo(), token: '' }, store.get('shadow:gh', {}));
-const ghReady = () => { const g = ghCfg(); return !!(g.repo && g.token); };
+const ghReady = () => { if(STUDY_LANG!=='en') return false; const g = ghCfg(); return !!(g.repo && g.token); };
 
 const b64enc = s => { const b = new TextEncoder().encode(s); let bin = ''; for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]); return btoa(bin); };
 const b64dec = s => { const bin = atob((s || '').replace(/\s/g, '')); return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))); };
 
 async function gh(path, opt = {}) {
+  if(STUDY_LANG!=='en') throw new Error('다른 언어는 현재 로컬 JSON 등록만 지원합니다.');
   const g = ghCfg();
   if (!g.repo || !g.token) throw new Error('설정에서 GitHub 토큰을 먼저 넣어주세요.');
   const headers = { 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + g.token, 'X-GitHub-Api-Version': '2022-11-28' };
@@ -521,6 +530,7 @@ async function deleteVideo(id, title) {
 }
 
 async function queueAdd(text) {
+  if(STUDY_LANG!=='en'){toast('다른 언어는 현재 JSON 파일 불러오기로 등록해 주세요.',5000);return;}
   const urls = text.split(/\s+/).filter(u => /youtu\.?be/.test(u));
   if (!urls.length) { toast('유튜브 주소를 넣어주세요.'); return; }
   if (!ghReady()) { toast('유튜브 영상 추가는 설정에서 GitHub 토큰을 먼저 넣어야 해요.', 4500); return; }
@@ -567,7 +577,7 @@ async function saveLocalDoc(d) {
     store.set(syncedKey(d.id), { at: Date.now(), doc: d });   // 사이트가 갱신되기 전에도 열리게
     store.del(localDocKey(d.id));
   } else {
-    try { localStorage.setItem(localDocKey(d.id), JSON.stringify(d)); }
+    try { studyStorage.setItem(localDocKey(d.id), JSON.stringify(d)); }
     catch (e) { throw new Error('이 기기의 저장 공간이 부족해요. GitHub 연결 후 다시 시도해 주세요.'); }
   }
   meta.uploaded = uploaded;
@@ -757,7 +767,7 @@ function startMic() {
   stopAll(); updatePlayBtn(); stopMic();
   const serial=++speechSerial;
   const r=new SpeechAPI(); speech=r;
-  r.lang='en-US';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
+  r.lang=STUDY_LOCALE;r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
   r.onresult=e=>{
     if(serial!==speechSerial || learningMode!=='voice') return;
     let transcript='';for(let k=0;k<e.results.length;k++) transcript+=e.results[k][0].transcript+' ';
@@ -1593,7 +1603,7 @@ async function showList() {
   loadQueueInfo();
   let server = [], failed = false;
   try {
-    const r = await fetch('videos/index.json', { cache: 'no-cache' });
+    const r = await fetch(STUDY_LANG==='en'?'videos/index.json':`videos/${STUDY_LANG}/index.json`, { cache: 'no-cache' });
     if (!r.ok) throw new Error(r.status);
     server = (await r.json()).videos || [];
   } catch (e) { failed = true; }
@@ -1604,6 +1614,7 @@ async function showList() {
   if (keep.length !== li.length) store.set(LI_KEY, keep);
   const extra = keep.filter(e => !ids.has(e.id)).map(e => Object.assign({}, e, { localOnly: !e.uploaded }));
   lastVideos = [...extra, ...server];
+  if (failed && !lastVideos.length && STUDY_LANG!=='en') { box.textContent='등록된 영상이 없습니다. 해당 언어의 자막 JSON을 불러오세요.'; return; }
   if (failed && !lastVideos.length) {
     box.innerHTML = `<div class="msg">videos/index.json을 불러오지 못했어요.<br>
       PC에서 index.html을 더블클릭해서 열었다면, 폴더에서 <b>python -m http.server</b>를 실행한 뒤
@@ -1632,7 +1643,7 @@ async function openVideo(id) {
     if (ld) doc = ld;
     else {
       try {
-        const r = await fetch(`videos/${encodeURIComponent(id)}.json`, { cache: 'no-cache' });
+        const r = await fetch(`${STUDY_LANG==='en'?'videos/':'videos/'+STUDY_LANG+'/'}${encodeURIComponent(id)}.json`, { cache: 'no-cache' });
         if (!r.ok) throw new Error(r.status);
         doc = await r.json();
       } catch (e) {
