@@ -264,7 +264,7 @@ textarea{resize:vertical}
      <div class="curMeta"><span><button id="favBtn" class="favBtn" aria-pressed="false" title="즐겨찾기 (F)">☆</button><span id="curNum"></span></span><span id="curStatus"></span></div>
     <div id="curText" class="curText"></div><div id="translatedText" class="translatedText hidden"></div>
      <div id="dictArea" class="dictArea hidden" style="padding:12px 0 0;border:0">
-       <textarea id="dictInput" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="들은 영어 문장을 입력하세요."></textarea>
+       <textarea id="dictInput" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="들은 문장을 입력하세요."></textarea>
        <div class="dictButtons">
          <button id="micBtn" class="hidden">🎙 녹음 시작<span class="key">M</span></button>
          <button id="quizHintBtn" class="hidden">💡 힌트</button>
@@ -400,10 +400,14 @@ textarea{resize:vertical}
 const STUDY_LANG = ['en','ja','es','zh'].includes(new URLSearchParams(location.search).get('lang')) ? new URLSearchParams(location.search).get('lang') : 'en';
 const STUDY_LOCALE = {en:'en-US',ja:'ja-JP',es:'es-ES',zh:'zh-CN'}[STUDY_LANG];
 const STUDY_LABEL = {en:'English',ja:'日本語',es:'Español',zh:'中文'}[STUDY_LANG];
-const studyKey = k => STUDY_LANG === 'en' ? String(k) : 'lang:'+STUDY_LANG+':'+String(k);
+const videoDir = STUDY_LANG === 'en' ? 'videos/' : 'videos/'+STUDY_LANG+'/';
+const studyKey = k => k === 'shadow:gh' || STUDY_LANG === 'en' ? String(k) : 'lang:'+STUDY_LANG+':'+String(k);
 const studyStorage = {getItem:k=>window.localStorage.getItem(studyKey(k)),setItem:(k,v)=>window.localStorage.setItem(studyKey(k),v),removeItem:k=>window.localStorage.removeItem(studyKey(k))};
 document.querySelectorAll('a.english-portal-link').forEach(a=>a.href='/?lang='+STUDY_LANG);
-if(STUDY_LANG!=='en') { const label=document.createElement('div');label.textContent=STUDY_LABEL+' · 자료 분리 시험판';label.style.cssText='padding:6px 12px;text-align:center;font:600 13px system-ui;color:inherit';document.body.prepend(label); }
+document.querySelector('.listHead h1').textContent='쉐도잉 · '+STUDY_LABEL;
+document.querySelector('.listHead h1').title='다국어 자동등록 V1';
+const versionNote=document.createElement('div');versionNote.className='small';versionNote.style.margin='-6px 0 12px';versionNote.textContent='다국어 자동등록 V1';document.querySelector('.listHead').after(versionNote);
+document.querySelector('#addSheet .row b').textContent='영상 추가 · '+STUDY_LABEL;
 
 (() => {
 'use strict';
@@ -422,7 +426,7 @@ const store = {
 
 let toastTimer;
 function toast(m, ms = 2800) {
-  const t = $('#toast'); t.textContent = m; t.classList.remove('hidden');
+  const t = $('#toast'); t.textContent = m; t.style.color=String(m).includes('학습 언어가 일치하지 않습니다')?'#ff8585':''; t.classList.remove('hidden');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), ms);
 }
 
@@ -454,13 +458,12 @@ function guessRepo() {
   return seg && !seg.endsWith('.html') ? `${owner}/${seg}` : `${owner}/${h}`;
 }
 const ghCfg = () => Object.assign({ repo: guessRepo(), token: '' }, store.get('shadow:gh', {}));
-const ghReady = () => { if(STUDY_LANG!=='en') return false; const g = ghCfg(); return !!(g.repo && g.token); };
+const ghReady = () => { const g = ghCfg(); return !!(g.repo && g.token); };
 
 const b64enc = s => { const b = new TextEncoder().encode(s); let bin = ''; for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]); return btoa(bin); };
 const b64dec = s => { const bin = atob((s || '').replace(/\s/g, '')); return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))); };
 
 async function gh(path, opt = {}) {
-  if(STUDY_LANG!=='en') throw new Error('다른 언어는 현재 로컬 JSON 등록만 지원합니다.');
   const g = ghCfg();
   if (!g.repo || !g.token) throw new Error('설정에서 GitHub 토큰을 먼저 넣어주세요.');
   const headers = { 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + g.token, 'X-GitHub-Api-Version': '2022-11-28' };
@@ -509,14 +512,14 @@ async function deleteVideo(id, title) {
   toast('삭제하는 중...', 15000);
   try {
     if (!localOnly) {
-      const ix = await getFile('videos/index.json');
+      const ix = await getFile(videoDir+'index.json');
       if (ix) {
         const j = JSON.parse(ix.text);
         j.videos = (j.videos || []).filter(v => v.id !== id);
-        await putFile('videos/index.json', JSON.stringify(j, null, 1), ix.sha, `Remove video ${id}`);
+        await putFile(videoDir+'index.json', JSON.stringify(j, null, 1), ix.sha, `Remove video ${id}`);
       }
-      const f = await getFile(`videos/${id}.json`);
-      if (f) await delFile(`videos/${id}.json`, f.sha, `Remove video ${id}`);
+      const f = await getFile(`${videoDir}${id}.json`);
+      if (f) await delFile(`${videoDir}${id}.json`, f.sha, `Remove video ${id}`);
     }
     store.set(LI_KEY, li.filter(x => x.id !== id));
     store.del(localDocKey(id));
@@ -530,7 +533,6 @@ async function deleteVideo(id, title) {
 }
 
 async function queueAdd(text) {
-  if(STUDY_LANG!=='en'){toast('다른 언어는 현재 JSON 파일 불러오기로 등록해 주세요.',5000);return;}
   const urls = text.split(/\s+/).filter(u => /youtu\.?be/.test(u));
   if (!urls.length) { toast('유튜브 주소를 넣어주세요.'); return; }
   if (!ghReady()) { toast('유튜브 영상 추가는 설정에서 GitHub 토큰을 먼저 넣어야 해요.', 4500); return; }
@@ -539,7 +541,7 @@ async function queueAdd(text) {
     const q = await getFile('queue.txt');
     let body = q ? q.text : '# 여기에 유튜브 주소를 한 줄에 하나씩 적으면, 다음 처리 때 영상이 추가됩니다.\n';
     if (body && !body.endsWith('\n')) body += '\n';
-    body += urls.join('\n') + '\n';
+    body += urls.map(u=>STUDY_LANG==='en'?u:STUDY_LANG+'|'+u).join('\n') + '\n';
     await putFile('queue.txt', body, q ? q.sha : undefined, 'Queue videos');
     $('#addUrls').value = '';
     $('#addSheet').classList.add('hidden');
@@ -553,7 +555,7 @@ async function loadQueueInfo() {
   if (!ghReady()) { el.classList.add('hidden'); return; }
   try {
     const q = await getFile('queue.txt');
-    const n = q ? q.text.split('\n').map(s => s.trim()).filter(s => s && !s.startsWith('#')).length : 0;
+    const n = q ? q.text.split('\n').filter(s=>s.trim()&&!s.trim().startsWith('#')).flatMap(s=>s.trim().replace(/\s*\|\s*/g,'|').split(/\s+/)).filter(s=>(s.includes('|')?s.split('|')[0]:'en')===STUDY_LANG).length : 0;
     if (n) {
       el.textContent = `처리 대기 중인 주소 ${n}개 · GitHub 서버가 처리 중이거나, 노트북에서 add.bat 실행이 필요해요`;
       el.classList.remove('hidden');
@@ -566,13 +568,13 @@ async function saveLocalDoc(d) {
   const meta = { id: d.id, title: d.title, channel: d.channel, sentences: d.sentences.length, source: 'local', at: Date.now() };
   let uploaded = false;
   if (ghReady()) {
-    const f = await getFile(`videos/${d.id}.json`);
-    await putFile(`videos/${d.id}.json`, JSON.stringify(d, null, 1), f ? f.sha : undefined, `Add local video ${d.id}`);
-    const ix = await getFile('videos/index.json');
+    const f = await getFile(`${videoDir}${d.id}.json`);
+    await putFile(`${videoDir}${d.id}.json`, JSON.stringify(d, null, 1), f ? f.sha : undefined, `Add local video ${d.id}`);
+    const ix = await getFile(videoDir+'index.json');
     const j = ix ? JSON.parse(ix.text) : { videos: [] };
     j.videos = (j.videos || []).filter(v => v.id !== d.id);
     j.videos.unshift({ id: d.id, title: d.title, channel: d.channel, sentences: d.sentences.length, source: 'local' });
-    await putFile('videos/index.json', JSON.stringify(j, null, 1), ix ? ix.sha : undefined, `Add video ${d.id}`);
+    await putFile(videoDir+'index.json', JSON.stringify(j, null, 1), ix ? ix.sha : undefined, `Add video ${d.id}`);
     uploaded = true;
     store.set(syncedKey(d.id), { at: Date.now(), doc: d });   // 사이트가 갱신되기 전에도 열리게
     store.del(localDocKey(d.id));
@@ -600,8 +602,12 @@ async function importFiles(files) {
         if (typeof s.text !== 'string' || !isFinite(s.start) || !isFinite(s.end)) throw new Error(`${i + 1}번째 문장에 text/start/end가 없어요.`);
         if (!Array.isArray(s.words)) s.words = [];
       });
+      const sourceLang=String(d.subtitle?.lang||'').toLowerCase().split('-')[0];
+      if(sourceLang && sourceLang!==STUDY_LANG) throw new Error('⚠️ 학습 언어가 일치하지 않습니다. 해당 언어 학습방에서 불러오세요.');
+      if(!sourceLang && !confirm('자막 언어 정보가 없습니다. '+STUDY_LABEL+' 자료가 맞나요?')) continue;
+      d.subtitle={...(d.subtitle||{}),lang:d.subtitle?.lang||STUDY_LANG};
       let id = String(d.id || '').trim();
-      if (!/^[\w-]+$/.test(id)) id = 'local-' + Date.now().toString(36);
+      if (!/^(?:[A-Za-z0-9_-]{11}|local-[a-z0-9]{3,20})$/.test(id)) id = 'local-' + Date.now().toString(36);
       d.id = id; d.source = 'local';
       d.title = (one && tOver) || d.title || id;
       d.channel = d.channel || '로컬 영상';
@@ -873,7 +879,7 @@ function renderDict() {
   const r=dictRecords[recKey()]||{};
   $('#dictInput').value=learningMode==='quiz' ? quizPrefix(sents[idx]?.text||'',r.quizCount||0) : (r.text||'');
   $('#dictInput').readOnly=learningMode==='voice';
-  $('#dictInput').placeholder=learningMode==='voice'?'녹음한 음성이 여기에 표시됩니다.':learningMode==='quiz'?'철자를 한 글자씩 입력하세요.':'들은 영어 문장을 입력하세요.';
+  $('#dictInput').placeholder=learningMode==='voice'?'녹음한 음성이 여기에 표시됩니다.':learningMode==='quiz'?'철자를 한 글자씩 입력하세요.':'들은 문장을 입력하세요.';
   $('#micBtn').classList.toggle('hidden',learningMode!=='voice');
    $('#quizHintBtn').classList.toggle('hidden',learningMode!=='quiz');
    $('#quizHintBtn').disabled=learningMode==='quiz' && !!r.checked;
@@ -1484,7 +1490,7 @@ function csvCell(value) {
   return '"' + text.replace(/"/g, '""') + '"';
 }
 function buildSubtitleCsv(sentences) {
-  const rows = [['한국어 번역', '영어 자막']];
+  const rows = [['한국어 번역', STUDY_LABEL+' 자막']];
   sentences.forEach(s => rows.push([s.tr?.ko ?? '', s.text]));
   return '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
@@ -1515,7 +1521,7 @@ function exportJson() {
 // GitHub의 videos/영상ID.json을 직접 바꿈. 사이트가 갱신되기 전(1~2분)에 다시 열어도
 // 옛 버전이 보이지 않도록, 올린 내용을 이 기기에 잠깐 보관해 둠.
 async function ensureIndexEntry(d) {
-  const ix = await getFile('videos/index.json');
+  const ix = await getFile(videoDir+'index.json');
   const j = ix ? JSON.parse(ix.text) : { videos: [] };
   j.videos = j.videos || [];
   let v = j.videos.find(x => x.id === d.id);
@@ -1526,7 +1532,7 @@ async function ensureIndexEntry(d) {
     if (v.sentences === d.sentences.length) return;
     v.sentences = d.sentences.length;
   }
-  await putFile('videos/index.json', JSON.stringify(j, null, 1), ix ? ix.sha : undefined, `Update index ${d.id}`);
+  await putFile(videoDir+'index.json', JSON.stringify(j, null, 1), ix ? ix.sha : undefined, `Update index ${d.id}`);
 }
 
 async function syncEdits() {
@@ -1537,8 +1543,8 @@ async function syncEdits() {
   toast('저장하는 중...', 20000);
   try {
     const out = buildDoc();
-    const f = await getFile(`videos/${vid}.json`);
-    await putFile(`videos/${vid}.json`, JSON.stringify(out, null, 1), f ? f.sha : undefined, `Edit sentences ${vid}`);
+    const f = await getFile(`${videoDir}${vid}.json`);
+    await putFile(`${videoDir}${vid}.json`, JSON.stringify(out, null, 1), f ? f.sha : undefined, `Edit sentences ${vid}`);
     // 목록에 보이는 문장 수도 맞춰 둠 (이 기기에만 있던 로컬 영상이면 목록에도 등록)
     await ensureIndexEntry(out);
     doc = out;
@@ -1603,7 +1609,7 @@ async function showList() {
   loadQueueInfo();
   let server = [], failed = false;
   try {
-    const r = await fetch(STUDY_LANG==='en'?'videos/index.json':`videos/${STUDY_LANG}/index.json`, { cache: 'no-cache' });
+    const r = await fetch(videoDir+'index.json', { cache: 'no-cache' });
     if (!r.ok) throw new Error(r.status);
     server = (await r.json()).videos || [];
   } catch (e) { failed = true; }
@@ -1614,7 +1620,7 @@ async function showList() {
   if (keep.length !== li.length) store.set(LI_KEY, keep);
   const extra = keep.filter(e => !ids.has(e.id)).map(e => Object.assign({}, e, { localOnly: !e.uploaded }));
   lastVideos = [...extra, ...server];
-  if (failed && !lastVideos.length && STUDY_LANG!=='en') { box.textContent='등록된 영상이 없습니다. 해당 언어의 자막 JSON을 불러오세요.'; return; }
+  if (failed && !lastVideos.length && STUDY_LANG!=='en') { box.textContent='등록된 영상이 없습니다. + 영상 추가에서 유튜브 주소를 등록하세요.'; return; }
   if (failed && !lastVideos.length) {
     box.innerHTML = `<div class="msg">videos/index.json을 불러오지 못했어요.<br>
       PC에서 index.html을 더블클릭해서 열었다면, 폴더에서 <b>python -m http.server</b>를 실행한 뒤

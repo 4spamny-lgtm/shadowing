@@ -17,11 +17,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 HEADER = ('# 여기에 유튜브 주소를 한 줄에 하나씩 적으면, 다음 처리 때 영상이 추가됩니다.\n'
-          '# 처리에 성공한 주소는 자동으로 지워지고, 실패한 주소는 여기에 남습니다.\n')
+          '# 처리에 성공한 주소는 자동으로 지워지고, 실패한 주소는 여기에 남습니다.\n'
+          '# 영어는 기존 주소만, 다른 언어는 ja|주소 / zh|주소 / es|주소 형식입니다.\n')
 
 ID_PATTERN = r'(?:[A-Za-z0-9_-]{11}|local-[a-z0-9]{3,20})'
 ID = re.compile(rf'^{ID_PATTERN}$')
-VIDEO_PATH = re.compile(rf'videos/{ID_PATTERN}\.json')
+VIDEO_PATH = re.compile(rf'videos/(?:(?:ja|zh|es|fr|de)/)?{ID_PATTERN}\.json')
 
 
 def git(*args, cwd=ROOT, check=True):
@@ -35,7 +36,7 @@ def git(*args, cwd=ROOT, check=True):
 def qread(text):
     return list(dict.fromkeys(u for line in text.splitlines()
                               if line.strip() and not line.lstrip().startswith('#')
-                              for u in line.split()))
+                              for u in re.sub(r"\s*\|\s*", "|", line.strip()).split()))
 
 
 def load_doc(path):
@@ -93,13 +94,17 @@ def main():
         rel = line[3:].strip().replace('\\', '/')
         if VIDEO_PATH.fullmatch(rel) and load_doc(ROOT / rel):
             modified.append(rel)
-    baseline_ids = set()
-    old_idx = git('show', 'HEAD:videos/index.json', check=False)
-    if old_idx.returncode == 0:
-        try:
-            baseline_ids = {v.get('id') for v in json.loads(old_idx.stdout).get('videos', [])}
-        except (ValueError, AttributeError):
-            pass
+    baseline_paths = set(git('ls-tree', '-r', '--name-only', 'HEAD', '--', 'videos').stdout.splitlines())
+    baseline_indexed = set()
+    for rel in modified:
+        folder = Path(rel).parent
+        old_idx = git('show', f'HEAD:{folder.as_posix()}/index.json', check=False)
+        if old_idx.returncode == 0:
+            try:
+                if Path(rel).stem in {v.get('id') for v in json.loads(old_idx.stdout).get('videos', [])}:
+                    baseline_indexed.add(rel)
+            except (ValueError, AttributeError):
+                pass
 
     for attempt in range(1, 7):
         git('fetch', 'origin', 'main')
@@ -112,24 +117,27 @@ def main():
                 remote_urls = qread(path.read_text(encoding='utf-8-sig') if path.exists() else '')
                 queue = list(dict.fromkeys([u for u in remote_urls if u not in completed] + new_failed))
                 path.write_text(HEADER + ''.join(u + '\n' for u in queue), encoding='utf-8')
-                remote_index = wd / 'videos' / 'index.json'
-                remote_ids = set()
-                if remote_index.exists():
-                    try:
-                        remote_ids = {v.get('id') for v in json.loads(remote_index.read_text(encoding='utf-8-sig')).get('videos', [])}
-                    except (ValueError, AttributeError):
-                        pass
                 for rel in modified:
-                    vid = Path(rel).stem
-                    # Never resurrect an existing video deleted remotely after the baseline.
-                    if vid in baseline_ids and vid not in remote_ids:
-                        print(f'Skipping remotely deleted video: {vid}')
-                        continue
                     dest = wd / rel
+                    # Path-specific deletion protection: same video can exist in multiple languages.
+                    if rel in baseline_paths and not dest.exists():
+                        print(f'Skipping remotely deleted video: {rel}')
+                        continue
+                    if rel in baseline_indexed:
+                        remote_idx = dest.parent / 'index.json'
+                        try:
+                            remote_ids = {v.get('id') for v in json.loads(remote_idx.read_text(encoding='utf-8-sig')).get('videos', [])}
+                        except (ValueError, OSError, AttributeError):
+                            remote_ids = set()
+                        if dest.stem not in remote_ids:
+                            print(f'Skipping remotely removed index entry: {rel}')
+                            continue
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(ROOT / rel, dest)
-                (wd / 'videos').mkdir(exist_ok=True)
-                rebuild_index(wd / 'videos')
+                root = wd / 'videos'
+                root.mkdir(exist_ok=True)
+                for folder in [root, *[p for p in root.iterdir() if p.is_dir() and p.name in {'ja','zh','es','fr','de'}]]:
+                    rebuild_index(folder)
                 git('add', '--', 'queue.txt', 'videos', cwd=wd)
                 if git('diff', '--cached', '--quiet', cwd=wd, check=False).returncode:
                     git('-c', 'user.name=shadowing-uploader',

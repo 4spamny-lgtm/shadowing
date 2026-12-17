@@ -34,7 +34,7 @@ def run(target, video_id, max_chars=150000, dry_run=False):
     key=os.environ.get('GOOGLE_TRANSLATE_API_KEY','').strip()
     if not key and not dry_run: raise RuntimeError('GOOGLE_TRANSLATE_API_KEY is missing. Configure it as a GitHub Actions secret.')
     folder=ROOT/'videos'
-    paths=([folder/f'{video_id}.json'] if video_id else sorted(folder.glob('*.json')))
+    paths=sorted(p for p in folder.rglob('*.json') if p.name != 'index.json' and (not video_id or p.stem == video_id))
     count=0
     used=0
     max_chars=min(max_chars,150000)
@@ -43,7 +43,9 @@ def run(target, video_id, max_chars=150000, dry_run=False):
         if path.name=='index.json' or not path.is_file(): continue
         doc=json.loads(path.read_text(encoding='utf-8-sig'))
         if not isinstance(doc.get('sentences'),list) or not doc['sentences'] or not doc.get('id'): continue
-        source=(doc.get('subtitle') or {}).get('lang','en').split('-')[0]
+        raw_source=(doc.get('subtitle') or {}).get('lang','en').lower()
+        source=raw_source.split('-')[0]
+        if source == 'zh': source = 'zh-TW' if any(x in raw_source for x in ('-tw','-hant','-hk')) else 'zh-CN'
         if source==target: continue
         texts=[s.get('text','').strip() for s in doc['sentences']]
         if not all(texts): continue

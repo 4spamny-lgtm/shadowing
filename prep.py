@@ -60,7 +60,7 @@ LOCAL_CONTEXT = 40  # 로컬 모델: 뒤쪽 문맥으로 함께 보는 단어 �
 CHUNK = 350         # Claude: 한 번에 보내는 단어 수
 
 NOISE = re.compile(r"\[[^\]]*\]|♪+|>>")
-SENT_END = re.compile(r"[.?!][\"'”’)]*$")
+SENT_END = re.compile(r"[.?!。！？][\"'”’)]*$")
 PUNCT = re.compile(r"[.,;:!?]")
 
 
@@ -104,10 +104,16 @@ def pick_subtitle(info, preferred="en"):
     for kind, captions in (("manual", info.get("subtitles") or {}),
                            ("auto", info.get("automatic_captions") or {})):
         keys = list(captions)
-        if preferred == "en" and kind == "auto" and "en-orig" in keys:
-            return "en-orig", kind
+        if kind == "auto":
+            originals = [k for k in keys if matches(k) and k.lower().endswith("-orig")]
+            if originals:
+                return originals[0], kind
         for k in keys:
             if matches(k) and not k.lower().endswith("-orig"):
+                # Automatic translations are not native subtitle tracks.
+                tracks = captions.get(k) or []
+                if kind == "auto" and tracks and all(parse_qs(urlparse(t.get("url", "")).query).get("tlang") for t in tracks):
+                    continue
                 return k, kind
     return None, None
 
@@ -639,7 +645,9 @@ def get_local(seg):
 def process_video(url, seg, force):
     # 먼저 기존 yt-dlp를 시도하되 GitHub Actions가 차단되면 API로 자동 전환.
     vid = extract_video_id(url)
-    out_path = OUT_DIR / f"{vid}.json"
+    folder = OUT_DIR if seg.get("lang", "en") == "en" else OUT_DIR / seg["lang"]
+    folder.mkdir(parents=True, exist_ok=True)
+    out_path = folder / f"{vid}.json"
     if out_path.exists() and not force:
         print(f"- 이미 처리됨, 건너뜀: {vid}")
         return True
@@ -670,6 +678,8 @@ def process_video(url, seg, force):
             print("  외부 자막 API로 재시도 중...")
             info, words, lang = get_supadata_video(url, seg.get("lang", "en"))
             kind = "supadata-native"
+    if str(lang).lower().split("-")[0] != seg.get("lang", "en"):
+        raise RuntimeError("Requested subtitle language does not match returned language")
     title = info.get("title") or vid
     print(f"\n▶ {title} ({vid})")
     print(f"  자막: {lang} ({kind}), 단어 {len(words)}개")
@@ -699,7 +709,7 @@ def process_video(url, seg, force):
     prev = ""
     for r in ranges:
         ws = words[r["a"]:r["b"] + 1]
-        prev = finish_text(r["text"] or raw_text(words, r["a"], r["b"]), prev)
+        prev = (finish_text(r["text"] or raw_text(words, r["a"], r["b"]), prev) if seg.get("lang", "en") == "en" else (r["text"] or raw_text(words, r["a"], r["b"])).strip())
         sentences.append({
             "text": prev,
             "start": round(ws[0][1], 2),
@@ -744,7 +754,7 @@ def process_video(url, seg, force):
     temp = out_path.with_suffix(".tmp")
     temp.write_text(text, encoding="utf-8")
     temp.replace(out_path)
-    print(f"  ✓ 문장 {len(sentences)}개 ({method}) → videos/{vid}.json")
+    print(f"  ✓ 문장 {len(sentences)}개 ({method}) → {out_path}")
     return True
 
 
@@ -754,6 +764,7 @@ QUEUE_FILE = BASE / "queue.txt"
 QUEUE_HEADER = (
     "# 여기에 유튜브 주소를 한 줄에 하나씩 적으면, 다음 처리 때 영상이 추가됩니다.\n"
     "# 처리에 성공한 주소는 자동으로 지워지고, 실패한 주소는 여기에 남습니다.\n"
+    "# 영어는 기존 주소만, 다른 언어는 ja|주소 / zh|주소 / es|주소 형식입니다.\n"
 )
 
 
@@ -764,7 +775,7 @@ def read_queue():
     for line in QUEUE_FILE.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if line and not line.startswith("#"):
-            out += line.split()  # 한 줄에 여러 개를 적어도 됨
+            out += re.sub(r"\s*\|\s*", "|", line).split()  # 기존 URL 및 언어|URL 지원
     return out
 
 
@@ -823,7 +834,7 @@ def main():
             print("Claude API를 쓸 수 없어(키 또는 패키지 없음) 로컬 모델로 대신합니다.")
             seg["mode"] = "local"
 
-    inputs = list(args.urls)
+    inputs = [f"{args.lang}|{u}" if args.lang != "en" else u for u in args.urls]
     if args.queue:
         queued = read_queue()
         if queued:
@@ -833,7 +844,17 @@ def main():
     if not uniq:
         print("처리할 주소가 없습니다.")
 
-    failed = [u for u in uniq if not run_input(u, seg, args.force or args.preview)]
+    failed = []
+    for entry in uniq:
+        language, sep, url = entry.partition("|")
+        if not sep:
+            language, url = "en", entry
+        if language not in {"en", "ja", "zh", "es", "fr", "de"} or not url:
+            failed.append(entry)
+            continue
+        seg["lang"] = language
+        if not run_input(url, seg, args.force or args.preview):
+            failed.append(entry)
 
     if args.queue:
         write_queue(failed)
@@ -841,7 +862,9 @@ def main():
             print(f"\n처리하지 못한 주소 {len(failed)}개는 queue.txt에 남겨 두었습니다.")
 
     if not args.preview:
-        update_index()
+        from publish_safe import rebuild_index
+        for folder in [OUT_DIR, *[p for p in OUT_DIR.iterdir() if p.is_dir() and p.name in {"ja","zh","es","fr","de"}]]:
+            rebuild_index(folder)
     return 0 if not failed else 2
 
 
