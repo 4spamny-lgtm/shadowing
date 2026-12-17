@@ -55,11 +55,10 @@ textarea{resize:vertical}
 .msg{color:var(--sub);line-height:1.7;padding:14px;background:var(--panel);border-radius:12px}
 
 /* ---------- 쉐도잉 화면 ---------- */
-/* 모드 메뉴(mode)는 어떤 모드에서든 영상 바로 아래에 고정 */
 #playerScreen{height:100dvh;display:grid;padding-top:env(safe-area-inset-top);
   grid-template-columns:minmax(0,1fr);
-  grid-template-rows:auto auto auto auto auto auto minmax(0,1fr);
-  grid-template-areas:"head" "video" "mode" "cur" "ctrl" "tool" "list"}
+  grid-template-rows:auto auto auto auto auto minmax(0,1fr);
+  grid-template-areas:"head" "video" "cur" "ctrl" "tool" "list"}
 .head{grid-area:head;display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line)}
 .head button{padding:6px 12px}
 .head .ttl{flex:1;font-size:14px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -115,19 +114,19 @@ textarea{resize:vertical}
  .progressFill{height:100%;background:var(--accent);border-radius:8px}
  .progressNum{text-align:right;font-variant-numeric:tabular-nums}
  @media (max-width:899px){
-   #playerScreen{grid-template-rows:auto auto auto minmax(75px,auto) auto auto minmax(125px,1fr);overflow:hidden}
+   #playerScreen{grid-template-rows:auto auto minmax(75px,auto) auto auto minmax(125px,1fr);overflow:hidden}
    .videoWrap{max-height:34dvh}
    .cur{max-height:23dvh;min-height:75px;padding:7px 12px}
    .ctrl{padding:6px 10px;gap:5px}
    .ctrl button{height:44px;font-size:14px;padding:5px}
    .tool{padding:0 9px 5px}
    .tool button{padding:6px 10px;font-size:12px}
-   .modebar{gap:4px!important;padding:6px 10px!important}
+   .modebar{gap:4px!important;padding-bottom:7px!important}
    .modebar button{padding:7px 2px}
    .listDock.expanded{position:fixed;z-index:8;bottom:0;left:0;right:0;height:78dvh;background:var(--bg);border-top:2px solid var(--accent);box-shadow:0 -12px 40px rgba(0,0,0,.65);padding-bottom:env(safe-area-inset-bottom)}
    .listDock.collapsed{min-height:0}
    .listDock.collapsed .list{display:none}
-   #playerScreen.listCollapsed{grid-template-rows:auto auto auto minmax(75px,1fr) auto auto 39px}
+   #playerScreen.listCollapsed{grid-template-rows:auto auto minmax(75px,1fr) auto auto 39px}
  }
  @media (min-width:900px){.listToggle{display:none}.listDock{border-top:0;border-left:1px solid var(--line)}}
 
@@ -135,7 +134,7 @@ textarea{resize:vertical}
 /* 모바일: 문제 풀이 모드에서는 맨 아래의 문장 이동 도구만 표시 */
 .mobileJump{display:none}
 @media(max-width:899px){
-  #playerScreen.jumpMode{grid-template-rows:auto auto auto minmax(110px,1fr) auto auto auto;overflow:hidden}
+  #playerScreen.jumpMode{grid-template-rows:auto auto minmax(110px,1fr) auto auto auto;overflow:hidden}
   #playerScreen.jumpMode .cur{max-height:none;min-height:0;overflow-y:auto}
   #playerScreen.jumpMode .listDock{display:none!important}
   #playerScreen.jumpMode .mobileJump{display:flex!important;flex-direction:column;grid-area:list;min-height:0;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
@@ -158,18 +157,18 @@ textarea{resize:vertical}
 /* 아이패드 가로 / PC: 왼쪽 영상, 오른쪽 문장 목록 */
 @media (min-width:900px) and (orientation:landscape){
   #playerScreen{grid-template-columns:minmax(0,1.4fr) minmax(320px,1fr);
-    grid-template-rows:auto auto auto auto auto minmax(0,1fr);
-    grid-template-areas:"head head" "video list" "mode list" "cur list" "ctrl list" "tool list"}
+    grid-template-rows:auto auto auto auto minmax(0,1fr);
+    grid-template-areas:"head head" "video list" "cur list" "ctrl list" "tool list"}
     .listDock{border-top:0;border-left:1px solid var(--line)}
-  /* 딕테이션 모드: 넓은 가로 화면에서 문제 칸만 오른쪽으로 (모드 메뉴는 영상 아래 그대로) */
-  #playerScreen.dictRight{grid-template-rows:auto auto auto auto minmax(0,1fr);
-    grid-template-areas:"head head" "video cur" "mode cur" "ctrl list" "tool list"}
+  /* 딕테이션 모드: 넓은 가로 화면에서 오른쪽 칸으로 고정 */
+  #playerScreen.dictRight{grid-template-rows:auto auto auto minmax(0,1fr);
+    grid-template-areas:"head head" "video cur" "ctrl list" "tool list"}
   #playerScreen.dictRight .cur{height:0;min-height:100%;max-height:none;overflow-y:auto;border-bottom:0;border-left:1px solid var(--line)}
     #playerScreen.dictRight .listDock{border-top:1px solid var(--line)}
 }
 
-/* ---------- 모드 메뉴 / 딕테이션 ---------- */
-.modebar{grid-area:mode;display:flex;gap:7px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+/* ---------- 딕테이션 ---------- */
+.modebar{display:flex;gap:7px;padding:9px 12px 0;background:var(--panel)}
 .modebar button{flex:1;min-width:0;font-size:clamp(11px,2.8vw,14px);padding:9px 3px;white-space:nowrap}
 .modebar button.on{background:var(--accent);color:#fff}
 .dictArea{padding:12px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -217,6 +216,30 @@ textarea{resize:vertical}
 .english-portal-heading h1{margin-bottom:0}
 
 .modebar{flex-wrap:wrap}.modebar button{flex:1 1 17%}#arrangeAnswer{padding:10px;border:1px solid var(--line);border-radius:8px;min-height:42px;white-space:pre-wrap}#arrangeChoices button:disabled{opacity:.35}.sw-jk{margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}.sw-jk summary{cursor:pointer;font-size:14px}.sw-jk-row{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.sw-jk-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}.sw-jk button{padding:5px 7px;min-width:0;font-size:14px}.sw-jk-grid button{padding:5px 0;font-size:17px;font-weight:400}.sw-jk button.active{background:var(--accent)}.sw-jk p{font-size:12px;color:var(--sub)}@media(max-width:480px){.sw-jk-grid{grid-template-columns:repeat(8,minmax(0,1fr))}}
+
+/* V3.2: mode selector stays in the same grid cell for every learning mode. */
+#playerScreen{grid-template-rows:auto auto auto auto auto auto minmax(0,1fr);
+  grid-template-areas:"head" "modes" "video" "tool" "cur" "ctrl" "list"}
+#playerScreen > .modebar{grid-area:modes;min-width:0;align-self:start;display:flex;flex-wrap:nowrap;gap:5px;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto}
+#playerScreen > .modebar button{flex:1 0 auto;min-width:0;padding:8px 5px;font-size:clamp(11px,1.15vw,14px)}
+#playerScreen > .tool{min-width:0;align-self:start;padding:8px 12px;overflow-x:auto}
+@media(max-width:899px){
+  #playerScreen{grid-template-rows:auto auto auto auto minmax(75px,auto) auto minmax(0,1fr)}
+  #playerScreen.listCollapsed{grid-template-rows:auto auto auto auto minmax(75px,1fr) auto 39px}
+  #playerScreen.jumpMode{grid-template-rows:auto auto auto auto minmax(75px,1fr) auto auto}
+  #playerScreen > .modebar{padding:5px 9px!important;gap:4px!important}
+  #playerScreen > .modebar button{padding:6px 4px;font-size:12px}
+  #playerScreen > .tool{padding:5px 9px}
+}
+@media(min-width:900px) and (orientation:landscape){
+  #playerScreen{grid-template-rows:auto 60px auto auto auto auto minmax(0,1fr);
+    grid-template-areas:"head head" "video modes" "video list" "tool list" "cur list" "ctrl list" ". list"}
+  #playerScreen.dictRight{grid-template-rows:auto 60px auto auto auto minmax(0,1fr);
+    grid-template-areas:"head head" "video modes" "video cur" "tool list" "ctrl list" ". list"}
+  #playerScreen > .modebar{border-left:1px solid var(--line);align-self:stretch}
+  #playerScreen > .videoWrap{align-self:start}
+  #playerScreen.dictRight > .cur{height:0;min-height:100%;max-height:none;overflow-y:auto}
+}
 </style>
 </head>
 <body>
@@ -243,6 +266,12 @@ textarea{resize:vertical}
     <div class="ttl" id="ttl"></div>
     <span id="editBadge" class="badge hidden">이 기기에서 편집됨</span>
   </div>
+  <div class="modebar" id="modebar">
+       <button id="shadowModeBtn" class="on">쉐도잉</button>
+       <button id="quizModeBtn">✏️ 타이핑1</button>
+       <button id="typeModeBtn">⌨ 타이핑2</button>
+       <button id="clickModeBtn">🧩 배열</button><button id="voiceModeBtn">🎙 음성 인식</button>
+     </div>
   <div class="videoWrap">
     <div id="ytBox"><div id="yt"></div></div>
     <video id="lv" class="hidden" playsinline preload="auto"></video>
@@ -255,12 +284,15 @@ textarea{resize:vertical}
     </div>
     <input type="file" id="videoFile" accept="video/*,.mp4,.m4v,.mov,.webm" class="hidden">
   </div>
-  <!-- 모드 메뉴: 모든 모드에서 영상 바로 아래 같은 자리에 고정 -->
-  <div class="modebar" id="modebar">
-    <button id="shadowModeBtn" class="on">쉐도잉</button>
-    <button id="quizModeBtn">✏️ 타이핑1</button>
-    <button id="typeModeBtn">⌨ 타이핑2</button>
-    <button id="clickModeBtn">🧩 배열</button><button id="voiceModeBtn">🎙 음성 인식</button>
+  <div class="tool">
+    <button id="autoBtn">자동 넘김</button>
+    <button id="favOnlyBtn">★ 즐겨찾기만</button>
+    <button id="hideBtn"></button>
+    <button id="repBtn"></button>
+    <button id="rateBtn"></button>
+    <button id="fileBtn" class="hidden">📂 영상 파일 변경</button>
+    <button id="csvBtn" type="button">CSV 내보내기</button><button id="favCsvBtn" type="button">★ 즐겨찾기 CSV</button>
+    <button id="setBtn">⚙&#xFE0E; 설정</button>
   </div>
    <div class="cur">
           <div id="progressSummary" class="progressSummary" aria-live="polite"></div>
@@ -297,16 +329,6 @@ textarea{resize:vertical}
     <button id="againBtn">↻ 다시<span class="key">↓</span></button>
     <button id="playBtn"></button>
     <button id="nextBtn">다음 ▶&#xFE0E;<span class="key">→</span></button>
-  </div>
-  <div class="tool">
-    <button id="autoBtn">자동 넘김</button>
-    <button id="favOnlyBtn">★ 즐겨찾기만</button>
-    <button id="hideBtn"></button>
-    <button id="repBtn"></button>
-    <button id="rateBtn"></button>
-    <button id="fileBtn" class="hidden">📂 영상 파일 변경</button>
-    <button id="csvBtn" type="button">CSV 내보내기</button><button id="favCsvBtn" type="button">★ 즐겨찾기 CSV</button>
-    <button id="setBtn">⚙&#xFE0E; 설정</button>
   </div>
   <div id="mobileJump" class="mobileJump hidden" aria-label="문장 이동">
     <button id="jumpToggle" type="button" class="jumpToggle" aria-expanded="false"><span>☰ 문장 이동</span><span id="jumpPosition">1 / 1</span><span id="jumpArrow">⌃</span></button>
