@@ -253,18 +253,27 @@ textarea{resize:vertical}
   *::-webkit-scrollbar-button { display: none; }
 }
 </style>
-</head>
+<style>
+/* Language Studio: shared top-right navigation */
+.studio-nav{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px;flex:none;margin-left:auto;white-space:nowrap}
+.studio-nav select{font:inherit;font-size:14px;font-weight:400;box-sizing:border-box;height:34px;max-width:125px;padding:4px 7px;border:1px solid var(--line,var(--border-color,#dce2ec));border-radius:8px;background:var(--panel2,var(--card-bg,#fff));color:inherit;cursor:pointer}
+.studio-nav .english-portal-link{display:inline-flex;align-items:center;justify-content:center;flex:none;width:34px;height:34px;box-sizing:border-box;border:1px solid currentColor;border-radius:9px;color:inherit;opacity:.72;text-decoration:none;margin:0;padding:0;line-height:1;background:transparent}
+.studio-nav .english-portal-link:hover,.studio-nav .english-portal-link:focus-visible{opacity:1;outline:2px solid currentColor;outline-offset:2px}
+.studio-nav svg{width:19px;height:19px;display:block;pointer-events:none}
+.english-portal-heading{display:flex;align-items:center;gap:10px;min-width:0}.english-portal-heading h1{flex:1;text-align:left;margin:0}
+@media(max-width:480px){.studio-nav{gap:5px}.studio-nav select{font-size:12px;max-width:105px;padding:3px 5px}.english-portal-heading h1{font-size:clamp(19px,5vw,26px)}}
+</style><style>.listHead{flex-wrap:wrap}.listHead h1{min-width:0}.head .studio-nav{margin-left:0}.head .ttl{min-width:0}@media(max-width:580px){.listHead h1{flex:1 1 45%}.listHead .studio-nav{margin-left:auto}.listHead button{padding:6px 8px}.head{gap:5px}.head .studio-nav select{max-width:90px}.head #backBtn{padding:6px 8px}.head .badge{max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}</style></head>
 <body>
 
 
 <!-- 영상 목록 화면 -->
 <div id="listScreen" class="hidden">
   <div class="listHead">
-    <a class="english-portal-link" href="/" title="통합 메인으로 이동" aria-label="통합 메인으로 이동"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></a>
+    
     <h1>쉐도잉</h1>
     <button id="refreshBtn" title="새로고침">↻</button>
     <button id="addBtn">+ 영상 추가</button>
-    <button id="listSetBtn" title="설정">⚙&#xFE0E;</button>
+    <button id="listSetBtn" title="설정">⚙&#xFE0E;</button><div class="studio-nav"><select class="studio-lang-select" aria-label="학습 언어 변경" title="학습 언어 변경"><option value="en">English</option><option value="ja">日本語</option><option value="es">Español</option><option value="zh">中文</option></select><a class="english-portal-link" href="/" title="통합 메인으로 이동" aria-label="통합 메인으로 이동"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></a></div>
   </div>
   <div id="queueInfo" class="small hidden"></div>
   <div id="videoList"></div>
@@ -273,10 +282,10 @@ textarea{resize:vertical}
 <!-- 쉐도잉 화면 -->
 <div id="playerScreen" class="hidden">
   <div class="head">
-    <a class="english-portal-link" href="/" title="통합 메인으로 이동" aria-label="통합 메인으로 이동"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></a>
+    
     <button id="backBtn">‹ 목록</button>
     <div class="ttl" id="ttl"></div>
-    <span id="editBadge" class="badge hidden">이 기기에서 편집됨</span>
+    <span id="editBadge" class="badge hidden">이 기기에서 편집됨</span><div class="studio-nav"><select class="studio-lang-select" aria-label="학습 언어 변경" title="학습 언어 변경"><option value="en">English</option><option value="ja">日本語</option><option value="es">Español</option><option value="zh">中文</option></select><a class="english-portal-link" href="/" title="통합 메인으로 이동" aria-label="통합 메인으로 이동"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></a></div>
   </div>
   <div class="modebar" id="modebar">
        <button id="shadowModeBtn" class="on">쉐도잉</button>
@@ -2086,5 +2095,19 @@ updateTool();
 route();
 })();
 </script>
-</body>
+<script>
+(()=>{
+ const current=(['en','ja','es','zh'].includes(new URLSearchParams(location.search).get('lang'))?new URLSearchParams(location.search).get('lang'):'en');
+ const remember=lang=>{try{localStorage.setItem('studio.activeLang.v1',JSON.stringify(lang));}catch(e){}};
+ remember(current);
+ const prepare=()=>{if('speechSynthesis' in window)window.speechSynthesis.cancel();};
+ document.querySelectorAll('.studio-nav').forEach(group=>{
+  const select=group.querySelector('select'),home=group.querySelector('a');
+  select.value=current;home.href='/?lang='+current;
+  home.addEventListener('click',()=>{prepare();remember(current);});
+  select.addEventListener('change',()=>{const next=select.value;if(next===current)return;prepare();remember(next);location.assign((()=>{const u=new URL(location.href);u.searchParams.set('lang',next);u.hash='';return u.href})());});
+ });
+ window.addEventListener('pageshow',()=>{remember(current);document.querySelectorAll('.studio-lang-select').forEach(el=>el.value=current);});
+})();
+</script></body>
 </html>
