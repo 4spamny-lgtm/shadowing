@@ -381,6 +381,44 @@ def segment_rules(words):
     return ranges
 
 
+# Japanese automatic captions often have no punctuation and only a few
+# whitespace-delimited chunks. Preserve timestamps and short complete utterances.
+JA_END = re.compile(r"(?:ありがとうございました|ありがとうございます|ごめんなさい|すみません|おはようございます|こんにちは|こんばんは|さようなら|(?:ました|ませんでした|ません|ます|でした|です|でしょう|ましょう|ください)(?:よね|ね|よ|か)?)(?![がけのとしからので])")
+CJK_PUNCT = re.compile(r"[。！？!?]+[」』）】”’]*")
+
+def cjk_sentence_ranges(words, language):
+    # Split inside caption chunks at explicit punctuation and likely Japanese
+    # polite endings; estimate sub-chunk timing proportionally, not as exact audio alignment.
+    expanded = []
+    for token, start, end in words:
+        cuts = {m.end() for m in CJK_PUNCT.finditer(token)}
+        if language == "ja":
+            cuts.update(m.end() for m in JA_END.finditer(token)
+                        if m.end() == len(token) or token[m.end()] not in "。！？!?」』、，")
+        cuts.add(len(token))
+        prev = 0
+        for k in sorted(cuts):
+            if k > prev:
+                expanded.append([token[prev:k], start+(end-start)*prev/len(token),
+                                 start+(end-start)*k/len(token)])
+                prev = k
+    ranges, a, chars = [], 0, 0
+    for i, (token, start, end) in enumerate(expanded):
+        chars += len(token)
+        next_token = expanded[i+1][0] if i+1 < len(expanded) else ""
+        explicit = bool(CJK_PUNCT.search(token) and CJK_PUNCT.search(token).end() == len(token))
+        polite = language == "ja" and any(m.end() == len(token) for m in JA_END.finditer(token))
+        if next_token.startswith(("から", "ので", "けど", "けれど", "が", "と", "し", "の", "。", "！", "？", "、")):
+            polite = False
+        pause = i+1 < len(expanded) and gap_after(expanded, i) >= 0.55
+        # Soft bound at available caption boundaries; never merge short sentences.
+        limit = chars >= (42 if language == "ja" else 36) or end-expanded[a][1] >= 12
+        if explicit or polite or pause or limit or i == len(expanded)-1:
+            ranges.append({"a":a, "b":i, "text":None})
+            a, chars = i+1, 0
+    return expanded, ranges
+
+
 # ---------------------------------------------------------------- 로컬 모델로 문장 나누기 (무료)
 
 def load_local_model():
@@ -684,7 +722,10 @@ def process_video(url, seg, force):
     print(f"\n▶ {title} ({vid})")
     print(f"  자막: {lang} ({kind}), 단어 {len(words)}개")
 
-    if seg.get("lang", "en") != "en":
+    if seg.get("lang", "en") in {"ja", "zh"}:
+        words, ranges = cjk_sentence_ranges(words, seg["lang"])
+        method = "cjk-sentences-v2"
+    elif seg.get("lang", "en") != "en":
         print("  비영어 언어: 규칙 기반 문장 분리를 사용합니다.")
         ranges, method = segment_rules(words), "rules"
     elif seg["mode"] != "claude" and has_punct(words):
