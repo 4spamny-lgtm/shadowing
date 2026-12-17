@@ -240,6 +240,18 @@ textarea{resize:vertical}
   #playerScreen > .videoWrap{align-self:start}
   #playerScreen.dictRight > .cur{height:0;min-height:100%;max-height:none;overflow-y:auto}
 }
+
+/* V3.3: slim dark scrollbars, horizontal and vertical. */
+* { scrollbar-width: thin; scrollbar-color: #46515e transparent; }
+@supports selector(::-webkit-scrollbar) {
+  * { scrollbar-width: auto; scrollbar-color: auto; }
+  *::-webkit-scrollbar { width: 4px; height: 4px; }
+  *::-webkit-scrollbar-track { background: transparent; }
+  *::-webkit-scrollbar-thumb { background: #46515e; border-radius: 8px; }
+  *::-webkit-scrollbar-thumb:hover { background: #697789; }
+  *::-webkit-scrollbar-corner { background: transparent; }
+  *::-webkit-scrollbar-button { display: none; }
+}
 </style>
 </head>
 <body>
