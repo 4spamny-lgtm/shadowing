@@ -4,9 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       lang:
-        description: '원어 자막 언어 (en/ja/zh/es/fr/de)'
+        description: '직접 입력 URL의 원어 자막 언어 (en/ja/zh/es/fr/de), queue는 각 항목 언어 사용'
         required: false
         default: 'en'
+      reprocess:
+        description: "기존 영상 다시 문장 분리 (직접 입력 URL만, 기존 번역 재생성)"
+        type: boolean
+        default: false
       url:
         description: '유튜브 주소 (여러 개면 띄어쓰기로 구분, 비우면 queue.txt 처리)'
         required: false
@@ -83,6 +87,7 @@ jobs:
         env:
           INPUT_URL: ${{ inputs.url }}
           SOURCE_LANG: ${{ inputs.lang || 'en' }}
+          REPROCESS: ${{ inputs.reprocess || false }}
           SUPADATA_API_KEY: ${{ secrets.SUPADATA_API_KEY }}
         run: |
           # API 키를 설정한 경우 GitHub 서버의 YouTube 403 요청은 생략합니다.
@@ -93,10 +98,11 @@ jobs:
             echo '자막 API 키 없음: 기존 yt-dlp 경로 사용'
           fi
           set +e
-          python -c 'import os,subprocess,sys; u=os.environ.get("INPUT_URL", "").split(); sys.exit(subprocess.call([sys.executable,"prep.py","--queue","--lang",os.environ.get("SOURCE_LANG","en"),*u]))'
+          python -c 'import os,subprocess,sys; u=os.environ.get("INPUT_URL", "").split(); force=os.environ.get("REPROCESS", "").lower()=="true"; sys.exit(3 if force and not u else subprocess.call([sys.executable,"prep.py",*( ["--force"] if force else ["--queue"] ),"--lang",os.environ.get("SOURCE_LANG","en"),*u]))' 
           code=$?
           set -e
           if [ "$code" -eq 2 ]; then
+            if [ "$REPROCESS" = true ]; then exit 2; fi
             echo '::warning::일부 영상의 자막을 수집하지 못했습니다. queue.txt에 남겨 두었습니다.'
           elif [ "$code" -ne 0 ]; then
             exit "$code"
