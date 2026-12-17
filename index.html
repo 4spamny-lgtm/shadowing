@@ -160,7 +160,7 @@ textarea{resize:vertical}
     grid-template-rows:auto auto auto auto minmax(0,1fr);
     grid-template-areas:"head head" "video list" "cur list" "ctrl list" "tool list"}
     .listDock{border-top:0;border-left:1px solid var(--line)}
-  /* 옵션: 딕테이션할 때 문장·입력칸을 오른쪽 칸 위로 (영상 크기는 그대로) */
+  /* 딕테이션 모드: 넓은 가로 화면에서 오른쪽 칸으로 고정 */
   #playerScreen.dictRight{grid-template-rows:auto auto auto minmax(0,1fr);
     grid-template-areas:"head head" "video cur" "ctrl list" "tool list"}
   #playerScreen.dictRight .cur{height:0;min-height:100%;max-height:none;overflow-y:auto;border-bottom:0;border-left:1px solid var(--line)}
@@ -348,8 +348,6 @@ textarea{resize:vertical}
       <select id="sPadA"><option value="0">0초</option><option value="0.1">0.1초</option><option value="0.2">0.2초</option><option value="0.3">0.3초</option><option value="0.5">0.5초</option></select></div>
     <div class="row"><span>큰 글씨</span>
       <select id="sBig"><option value="0">끄기</option><option value="1">켜기</option></select></div>
-    <div class="row"><span>딕테이션 위치<br><small>아이패드 가로 화면·PC에서만 적용</small></span>
-      <select id="sDictSide"><option value="left">영상 아래</option><option value="right">오른쪽 칸 위</option></select></div>
     <div class="row"><span>문장 편집 모드</span>
       <select id="sEdit"><option value="0">끄기</option><option value="1">켜기</option></select></div>
     <div class="row"><span>편집한 문장<br><small>원래대로: 서버에 저장된 버전으로 되돌림</small></span>
@@ -437,7 +435,7 @@ function toast(m, ms = 2800) {
 // coverWhen: always 계속 가리기 / first 처음 들을 때만 가리기
 const COVER_ORDER = ['none', 'orig', 'trans', 'both'];
 const COVER_LABEL = { none: '자막 모두 보기', orig: '원문 가리기', trans: '번역 가리기', both: '모두 가리기' };
-const DEFAULTS = { repeat: 1, rate: 1, gap: 1.2, auto: true, cover: 'none', coverWhen: 'always', padBefore: 0.2, padAfter: 0.3, big: false, translationLang: 'ko', favOnly: false, dictSide: 'left', dictTranslation: 'after' };
+const DEFAULTS = { repeat: 1, rate: 1, gap: 1.2, auto: true, cover: 'none', coverWhen: 'always', padBefore: 0.2, padAfter: 0.3, big: false, translationLang: 'ko', favOnly: false, dictTranslation: 'after' };
 const savedCfg = store.get('shadow:cfg', {});
 // 예전 설정(hide: show/hide/first)을 새 방식으로 옮김
 if (savedCfg.cover == null && savedCfg.hide) {
@@ -446,6 +444,7 @@ if (savedCfg.cover == null && savedCfg.hide) {
 }
 ['hide', 'originalVisible', 'translationVisible'].forEach(k => delete savedCfg[k]);
 const cfg = Object.assign({}, DEFAULTS, savedCfg);
+delete cfg.dictSide;
 if (!COVER_ORDER.includes(cfg.cover)) cfg.cover = 'none';
 if (cfg.coverWhen !== 'first') cfg.coverWhen = 'always';
 if (!['after', 'always', 'never'].includes(cfg.dictTranslation)) cfg.dictTranslation = 'after';
@@ -895,7 +894,7 @@ function showQuizHint(){
 
 function renderDict() {
   const active=learningMode!=='shadow';
-  $('#playerScreen').classList.toggle('dictRight', active && cfg.dictSide === 'right');
+  $('#playerScreen').classList.toggle('dictRight', active);
   $('#dictArea').classList.toggle('hidden',!active);
   $('#shadowModeBtn').classList.toggle('on',!active);
   $('#typeModeBtn').classList.toggle('on',learningMode==='type');
@@ -1933,7 +1932,6 @@ function openSheet() {
   $('#sCover').value = cfg.cover; $('#sCoverWhen').value = cfg.coverWhen;
   $('#sDictTranslation').value = cfg.dictTranslation;
   $('#sTranslationLang').value = cfg.translationLang || 'ko';
-  $('#sDictSide').value = cfg.dictSide === 'right' ? 'right' : 'left';
   $('#sPadB').value = String(cfg.padBefore); $('#sPadA').value = String(cfg.padAfter);
   $('#sBig').value = cfg.big ? '1' : '0'; $('#sEdit').value = editMode ? '1' : '0';
   const g = ghCfg(); $('#sRepo').value = g.repo; $('#sToken').value = g.token;
@@ -1958,7 +1956,6 @@ bind('#sAuto', 'auto', v => v === '1');
 bind('#sCover', 'cover', v => v); bind('#sCoverWhen', 'coverWhen', v => v);
 bind('#sDictTranslation', 'dictTranslation', v => v);
 bind('#sTranslationLang', 'translationLang', v => v);
-bind('#sDictSide', 'dictSide', v => v);
 bind('#sPadB', 'padBefore', Number); bind('#sPadA', 'padAfter', Number); bind('#sBig', 'big', v => v === '1');
 $('#sEdit').addEventListener('change', e => { editMode = e.target.value === '1'; splitting = false; textEditing = false; renderCur(); });
 $('#syncBtn').onclick = syncEdits;
