@@ -214,6 +214,8 @@ textarea{resize:vertical}
 .english-portal-link svg{width:19px;height:19px;display:block;pointer-events:none}
 .english-portal-heading{display:flex;align-items:center;gap:10px;margin-bottom:4px}
 .english-portal-heading h1{margin-bottom:0}
+
+.modebar{flex-wrap:wrap}.modebar button{flex:1 1 17%}#arrangeAnswer{padding:10px;border:1px solid var(--line);border-radius:8px;min-height:42px;white-space:pre-wrap}#arrangeChoices button:disabled{opacity:.35}.sw-jk{margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}.sw-jk summary{cursor:pointer;font-size:14px}.sw-jk-row{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.sw-jk-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}.sw-jk button{padding:5px 7px;min-width:0;font-size:14px}.sw-jk-grid button{padding:5px 0;font-size:17px;font-weight:400}.sw-jk button.active{background:var(--accent)}.sw-jk p{font-size:12px;color:var(--sub)}@media(max-width:480px){.sw-jk-grid{grid-template-columns:repeat(8,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -257,7 +259,7 @@ textarea{resize:vertical}
        <button id="shadowModeBtn" class="on">쉐도잉</button>
        <button id="quizModeBtn">✏️ 타이핑1</button>
        <button id="typeModeBtn">⌨ 타이핑2</button>
-       <button id="voiceModeBtn">🎙 음성 인식</button>
+       <button id="clickModeBtn">🧩 배열</button><button id="voiceModeBtn">🎙 음성 인식</button>
      </div>
           <div id="progressSummary" class="progressSummary" aria-live="polite"></div>
       <details id="progressDetails" class="progressDetails"><summary>📊 모드별 학습 진행률 보기</summary><div id="progressBreakdown"></div></details>
@@ -265,7 +267,7 @@ textarea{resize:vertical}
     <div id="curText" class="curText"></div><div id="translatedText" class="translatedText hidden"></div>
      <div id="dictArea" class="dictArea hidden" style="padding:12px 0 0;border:0">
        <textarea id="dictInput" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="들은 문장을 입력하세요."></textarea>
-       <div class="dictButtons">
+       <div id="arrangeArea" class="hidden"><div id="arrangeAnswer"></div><div id="arrangeChoices" class="chips"></div></div><div class="dictButtons">
          <button id="micBtn" class="hidden">🎙 녹음 시작<span class="key">M</span></button>
          <button id="quizHintBtn" class="hidden">💡 힌트</button>
           <button id="dictCheckBtn" class="primary">정답 확인<span class="key">Enter</span></button>
@@ -301,7 +303,7 @@ textarea{resize:vertical}
     <button id="repBtn"></button>
     <button id="rateBtn"></button>
     <button id="fileBtn" class="hidden">📂 영상 파일 변경</button>
-    <button id="csvBtn" type="button">CSV 내보내기</button>
+    <button id="csvBtn" type="button">CSV 내보내기</button><button id="favCsvBtn" type="button">★ 즐겨찾기 CSV</button>
     <button id="setBtn">⚙&#xFE0E; 설정</button>
   </div>
   <div id="mobileJump" class="mobileJump hidden" aria-label="문장 이동">
@@ -359,7 +361,7 @@ textarea{resize:vertical}
     <p class="small">모드별 전체 초기화는 해당 영상의 진행률과 답안을 삭제합니다. 다른 모드와 누적 학습 횟수는 유지됩니다.</p>
     <div class="row"><span>타이핑1</span><button data-clear-mode="quiz">전체 초기화</button></div>
     <div class="row"><span>타이핑2</span><button data-clear-mode="type">전체 초기화</button></div>
-    <div class="row"><span>음성 인식</span><button data-clear-mode="voice">전체 초기화</button></div>
+    <div class="row"><span>문장 배열</span><button data-clear-mode="click">전체 초기화</button></div><div class="row"><span>음성 인식</span><button data-clear-mode="voice">전체 초기화</button></div>
     <p class="secTitle">GitHub 연결 (영상 추가·삭제·편집 저장용, 이 기기에만 저장)</p>
     <div class="row"><span>저장소</span>
       <input id="sRepo" class="inp" placeholder="아이디/저장소" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
@@ -405,8 +407,8 @@ const studyKey = k => k === 'shadow:gh' || STUDY_LANG === 'en' ? String(k) : 'la
 const studyStorage = {getItem:k=>window.localStorage.getItem(studyKey(k)),setItem:(k,v)=>window.localStorage.setItem(studyKey(k),v),removeItem:k=>window.localStorage.removeItem(studyKey(k))};
 document.querySelectorAll('a.english-portal-link').forEach(a=>a.href='/?lang='+STUDY_LANG);
 document.querySelector('.listHead h1').textContent='쉐도잉 · '+STUDY_LABEL;
-document.querySelector('.listHead h1').title='다국어 자동등록 V1';
-const versionNote=document.createElement('div');versionNote.className='small';versionNote.style.margin='-6px 0 12px';versionNote.textContent='다국어 자동등록 V1';document.querySelector('.listHead').after(versionNote);
+document.querySelector('.listHead h1').title='다국어 V3';
+
 document.querySelector('#addSheet .row b').textContent='영상 추가 · '+STUDY_LABEL;
 
 (() => {
@@ -590,6 +592,12 @@ async function saveLocalDoc(d) {
   return uploaded;
 }
 
+function guessLatinSubtitle(sentences){
+ let en=0,es=0;for(const s of sentences.slice(0,100)){const t=s.text||'';if(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(t))continue;
+ if(/[¿¡ñáéíóúü]/i.test(t)||/\b(hola|gracias|usted|buenos|buenas|estoy|tengo|quiero|puedo|dónde|cómo|por favor|una|mucho|necesito|nosotros|español)\b/i.test(t))es++;
+ else if(/\b(the|you|your|is|are|am|have|can|would|could|please|thank|what|where|how|this|that|with|my|we|they)\b/i.test(t))en++;}
+ const min=Math.min(2,sentences.length);return en>=min&&en>2*es?'en':es>=min&&es>2*en?'es':'';
+}
 async function importFiles(files) {
   const one = files.length === 1, tOver = $('#impTitle').value.trim();
   toast('불러오는 중...', 20000);
@@ -602,10 +610,14 @@ async function importFiles(files) {
         if (typeof s.text !== 'string' || !isFinite(s.start) || !isFinite(s.end)) throw new Error(`${i + 1}번째 문장에 text/start/end가 없어요.`);
         if (!Array.isArray(s.words)) s.words = [];
       });
-      const sourceLang=String(d.subtitle?.lang||'').toLowerCase().split('-')[0];
+      const meta=String(d.subtitle?.lang||'').toLowerCase().split(/[-_]/)[0];
+      const text=d.sentences.slice(0,100).map(x=>x.text).join(' ');
+      const kana=(text.match(/[\p{Script=Hiragana}\p{Script=Katakana}]/gu)||[]).length, han=(text.match(/\p{Script=Han}/gu)||[]).length;
+      const detected=kana>=3?'ja':han>=5&&!kana&&meta!=='ja'?'zh':'';
+      const sourceLang=detected||guessLatinSubtitle(d.sentences)||meta;
       if(sourceLang && sourceLang!==STUDY_LANG) throw new Error('⚠️ 학습 언어가 일치하지 않습니다. 해당 언어 학습방에서 불러오세요.');
       if(!sourceLang && !confirm('자막 언어 정보가 없습니다. '+STUDY_LABEL+' 자료가 맞나요?')) continue;
-      d.subtitle={...(d.subtitle||{}),lang:d.subtitle?.lang||STUDY_LANG};
+      d.subtitle={...(d.subtitle||{}),lang:meta===STUDY_LANG?d.subtitle.lang:STUDY_LANG};
       let id = String(d.id || '').trim();
       if (!/^(?:[A-Za-z0-9_-]{11}|local-[a-z0-9]{3,20})$/.test(id)) id = 'local-' + Date.now().toString(36);
       d.id = id; d.source = 'local';
@@ -639,12 +651,13 @@ let curKind = 'yt', ytPlayer = null, ytIsReady = false, localLoaded = false;
 const localUrls = {};        // 영상ID → 이번 접속에서 고른 파일의 주소 (새로고침하면 사라짐)
  // 딕테이션 기록은 영상별/문장별/모드별로 이 브라우저에 저장
 let learningMode = store.get('shadow:learningMode', 'shadow');
-if (!['shadow','type','voice','quiz'].includes(learningMode)) learningMode = 'shadow';
+if (!['shadow','type','voice','quiz','click'].includes(learningMode)) learningMode = 'shadow';
+let arrangeState=null,jpKeyboard=null,dictComposing=false,jpKeyboardReset=null,jpKeyboardKey='';
 let dictRecords = {}, dictRevealed = false, dictChecked = false;
 let completed = {};
 let attempts = {};
 const attemptKey = id => 'shadow:attempts:' + id;
-const MODES = [['shadow','쉐도잉'],['quiz','타이핑1'],['type','타이핑2'],['voice','음성 인식']];
+const MODES = [['shadow','쉐도잉'],['quiz','타이핑1'],['type','타이핑2'],['voice','음성 인식'],['click','문장 배열']];
 const progressKey = id => 'shadow:progress:' + id;
 const sentKey = i => sents[i] ? String(Math.round(sents[i].start*10)) : '';
 function isDone(i, mode) {
@@ -714,6 +727,11 @@ const SpeechAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
 const dictKey = () => 'shadow:dict:' + vid;
 const recKey = () => `${idx}:${learningMode}`;
 function saveDict() { if (vid) store.set(dictKey(), dictRecords); }
+const CJK=['ja','zh'].includes(STUDY_LANG);
+const letterRx=STUDY_LANG==='en'?/[a-z0-9]/i:/[\p{L}\p{N}\p{M}]/u;
+const cleanStudy=t=>String(t||'').normalize('NFC').toLowerCase().replace(/[’‘]/g,"'").replace(/[^\p{L}\p{N}\p{M}]/gu,'');
+function studyTokens(t){t=String(t||'').trim();if(!CJK)return t.split(/\s+/).filter(Boolean);try{return Array.from(new Intl.Segmenter(STUDY_LOCALE,{granularity:'word'}).segment(t),x=>x.segment).filter(x=>x.trim());}catch{return Array.from(t).filter(x=>x.trim());}}
+const joinStudy=a=>a.join(CJK?'':' ');
 function wordsOf(t) { return String(t || '').toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9'\s]/g, ' ').trim().split(/\s+/).filter(Boolean); }
 function stopMic() {
   speechSerial++;
@@ -723,7 +741,7 @@ function stopMic() {
 }
 function setMic(label) { const b = $('#micBtn'); if (b) b.innerHTML = esc(label) + '<span class="key">M</span>'; }
 function setLearningMode(m) {
-  if (!['shadow','type','voice','quiz'].includes(m) || m === learningMode) return;
+  if (!['shadow','type','voice','quiz','click'].includes(m) || m === learningMode) return;
   stopMic(); stopAll(); learningMode = m; store.set('shadow:learningMode', m);
   dictChecked = false; dictRevealed = false; syncJumpMode(); renderCur(); renderProgress(); renderList(); updatePlayBtn(); applyListBlur();
   if ((m === 'type' || m === 'quiz') && kbMode) focusDict();
@@ -736,8 +754,8 @@ function saveInput() {
 }
 function diffAnswer(expected, entered) {
   // 채점은 소문자·문장부호 제외로 하고, 화면에는 원래 표기 그대로 보여줌
-  const tok = t => String(t || '').trim().split(/\s+/).filter(Boolean)
-    .map(r => ({ r, n: r.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9']/g, '').replace(/^'+|'+$/g, '') }))
+  const tok = t => (CJK?Array.from(String(t||'').normalize('NFC')).filter(c=>letterRx.test(c)):String(t || '').trim().split(/\s+/).filter(Boolean))
+    .map(r => ({ r, n: STUDY_LANG==='en'?r.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9']/g, '').replace(/^'+|'+$/g, ''):cleanStudy(r) }))
     .filter(x => x.n);
   const a = tok(expected), b = tok(entered), n = a.length, m = b.length;
   const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
@@ -749,7 +767,7 @@ function diffAnswer(expected, entered) {
     else if (j < m && (i === n || dp[i][j + 1] >= dp[i + 1][j])) { html += `<span class="extra">${esc(b[j].r)}</span> `; j++; }
     else { html += `<span class="missing">${esc(a[i].r)}</span> `; i++; }
   }
-  return { html: html.trim(), score: n ? Math.round(matched / n * 100) : 100, perfect: n === m && matched === n };
+  return { html: CJK?html.replace(/> </g,'><').trim():html.trim(), score: n ? Math.round(matched / n * 100) : 100, perfect: n === m && matched === n };
 }
 let answerPlain = false;   // 비교된 원문을 누르면 깨끗한 문장으로 전환
 function checkDict(reveal=false) {
@@ -760,6 +778,7 @@ function checkDict(reveal=false) {
   r.text=$('#dictInput').value.trim();
   if (!r.text && !reveal) { toast('먼저 답안을 입력하거나 녹음해 주세요.'); return; }
   r.checked=true; r.revealed=reveal; r.at=Date.now(); answerPlain=false;
+  if(learningMode==='click'&&reveal)r.text=sents[idx].text;
   if(learningMode==='quiz') { r.quizCount=quizLetters(sents[idx].text).length; r.text=sents[idx].text; }
   const result=diffAnswer(sents[idx].text,r.text);
   r.score=result.score; r.perfect=result.perfect && !reveal;
@@ -791,11 +810,11 @@ function startMic() {
   catch(e){stopMic();toast('음성 인식을 시작하지 못했어요.');}
 }
 // 타이핑1(기존 정답 맞히기): 문자 하나마다 즉시 검증. 대소문자·공백·문장부호는 채점하지 않음.
-function quizLetters(text) { return (String(text||'').match(/[a-z0-9]/gi)||[]).join('').toLowerCase(); }
+function quizLetters(text) { return STUDY_LANG==='en'?(String(text||'').match(/[a-z0-9]/gi)||[]).join('').toLowerCase():cleanStudy(text); }
 function quizPrefix(text, count) {
   let n=0, out='';
   for(const ch of String(text||'')) {
-    if(/[a-z0-9]/i.test(ch)) { if(n>=count) break; out+=ch; n++; }
+    if(letterRx.test(ch)) { if(n>=count) break; out+=ch; n++; }
     else if(n>0 && n<count) out+=ch;
   }
   return out.trimEnd();
@@ -803,7 +822,7 @@ function quizPrefix(text, count) {
 function quizMaskedHtml(text, count=0) {
   let n=0, known='', hidden='';
   for(const ch of String(text||'')) {
-    if(/[a-z0-9]/i.test(ch)) {
+    if(letterRx.test(ch)) {
       if(n<count) known+=esc(ch); else hidden+='*';
       n++;
     } else {
@@ -817,18 +836,20 @@ function quizMaskedHtml(text, count=0) {
     if(/^\s+$/.test(part)) return esc(part);
     let out='';
     for(const ch of part) {
-      if(/[a-z0-9]/i.test(ch)) out+= seen++<count ? `<span class="quizKnown">${esc(ch)}</span>` : '<span class="quizHidden">*</span>';
+      if(letterRx.test(ch)) out+= seen++<count ? `<span class="quizKnown">${esc(ch)}</span>` : '<span class="quizHidden">*</span>';
     }
     return out;
   }).join('');
-  return `<div class="quizMask">${html}</div><div class="quizHintNote">${count} / ${n}글자 완료 · 틀린 철자는 입력되지 않아요</div>`;
+  return `<div class="quizMask">${html}</div><div class="quizHintNote">${count} / ${n}글자 완료 · ${STUDY_LANG==='en'?'틀린 철자는 입력되지 않아요':'정답과 일치하는 글자 표시'}</div>`;
 }
 function quizProgress() { return Math.min(quizLetters(sents[idx]?.text).length, Math.max(0,(dictRecords[recKey()]||{}).quizCount||0)); }
 function quizRefresh() {
   const r=dictRecords[recKey()]||{}, expected=sents[idx]?.text||'';
   $('#curText').classList.remove('answer');
   $('#curText').innerHTML= r.checked ? esc(expected) : quizMaskedHtml(expected,quizProgress());
-  $('#dictInput').value=quizPrefix(expected,quizProgress());
+  $('#dictInput').value=STUDY_LANG==='en'?quizPrefix(expected,quizProgress()):(r.text||'');
+  if(jpKeyboard&&r.checked)jpKeyboard.hidden=true;
+  if(r.checked&&STUDY_LANG!=='en'){const tr=sents[idx]?.tr?.[cfg.translationLang];$('#translatedText').classList.toggle('hidden',!tr||cfg.dictTranslation==='never');}
   $('#dictFeedback').classList.toggle('hidden',!r.checked);
   $('#dictHint').classList.toggle('hidden',!!r.checked);
   if(r.checked) $('#dictFeedback').innerHTML='<b>✓ 정답 완성!</b><span class="tip">Enter 다음 문장</span>';
@@ -842,6 +863,11 @@ function quizAccept(value) {
   const old=r.quizCount||0;
   // 텍스트 삭제는 허용. 추가한 글자는 정답 접두사인 경우에만 진행.
   let next=Math.min(proposed.length,target.length);
+  if(STUDY_LANG!=='en' && !target.startsWith(proposed)){
+    let common=0;while(common<proposed.length&&common<target.length&&proposed[common]===target[common])common++;
+    r.quizCount=common;r.text=value;r.checked=false;dictRecords[recKey()]=r;saveDict();
+    $('#curText').innerHTML=quizMaskedHtml(expected,common);$('#dictHint').textContent='입력 또는 한자 변환을 마친 뒤 정답과 비교하세요.';return;
+  }
   if(!target.startsWith(proposed)) {
     next=old;
     $('#dictInput').classList.remove('quizWrong');
@@ -849,7 +875,7 @@ function quizAccept(value) {
     $('#dictInput').classList.add('quizWrong');
   }
   r.quizCount=next;
-  r.text=quizPrefix(expected,next);
+  r.text=STUDY_LANG==='en'||next===target.length?quizPrefix(expected,next):value;
   if(next===target.length && target.length) {
     r.checked=true; r.perfect=true; r.score=100; r.at=Date.now();
   }
@@ -875,9 +901,14 @@ function renderDict() {
   $('#typeModeBtn').classList.toggle('on',learningMode==='type');
   $('#voiceModeBtn').classList.toggle('on',learningMode==='voice');
    $('#quizModeBtn').classList.toggle('on',learningMode==='quiz');
-  if(!active)return;
+  if(!active){$('#clickModeBtn').classList.remove('on');if(jpKeyboard)jpKeyboard.hidden=true;return;}
   const r=dictRecords[recKey()]||{};
-  $('#dictInput').value=learningMode==='quiz' ? quizPrefix(sents[idx]?.text||'',r.quizCount||0) : (r.text||'');
+  if(!dictComposing) $('#dictInput').value=learningMode==='quiz' && STUDY_LANG==='en' ? quizPrefix(sents[idx]?.text||'',r.quizCount||0) : (r.text||'');
+  $('#dictInput').classList.toggle('hidden',learningMode==='click');
+  $('#arrangeArea').classList.toggle('hidden',learningMode!=='click');
+  $('#clickModeBtn').classList.toggle('on',learningMode==='click');
+  if(learningMode==='click') renderArrange();
+  if(jpKeyboard){jpKeyboard.hidden=!['quiz','type'].includes(learningMode)||!!r.checked;const key=vid+':'+idx+':'+learningMode;if(key!==jpKeyboardKey){jpKeyboardKey=key;jpKeyboardReset?.();}}
   $('#dictInput').readOnly=learningMode==='voice';
   $('#dictInput').placeholder=learningMode==='voice'?'녹음한 음성이 여기에 표시됩니다.':learningMode==='quiz'?'철자를 한 글자씩 입력하세요.':'들은 문장을 입력하세요.';
   $('#micBtn').classList.toggle('hidden',learningMode!=='voice');
@@ -885,8 +916,10 @@ function renderDict() {
    $('#quizHintBtn').disabled=learningMode==='quiz' && !!r.checked;
   $('#dictHint').textContent=learningMode==='voice' ? (SpeechAPI?'마이크(M)로 말하고 Enter로 확인해요.':'음성 인식 미지원 브라우저입니다. 최신 Chrome 또는 Edge를 사용해 주세요.') : learningMode==='quiz' ? '맞는 철자만 입력됩니다. 💡 힌트를 누르면 다음 글자가 공개돼요.' : '듣고 입력한 뒤 Enter로 확인해요.';
   const checked=!!r.checked;
-  $('#dictCheckBtn').classList.toggle('hidden',learningMode==='quiz');
-  if(learningMode==='quiz') {
+  $('#dictCheckBtn').classList.toggle('hidden',['quiz','click'].includes(learningMode));
+  if(learningMode==='quiz'||learningMode==='click') {
+    if(learningMode==='click')$('#dictHint').textContent='들은 문장의 어구를 순서대로 선택하세요.';
+    else if(STUDY_LANG!=='en')$('#dictHint').textContent='입력·변환을 마치면 자동으로 정답을 확인해요.';
     $('#dictInput').classList.remove('compact');
     $('#dictFeedback').classList.toggle('hidden',!checked);
     if(checked) $('#dictFeedback').innerHTML='<b>✓ 문장 완성!</b><span class="tip">Enter 다음 문장</span>';
@@ -900,7 +933,7 @@ function renderDict() {
   if(checked){
     // 비교 결과는 원문 자리(curText)에 표시하고, 여기에는 점수 한 줄만
     const d=diffAnswer(sents[idx]?.text||'',r.text||'');
-    $('#dictFeedback').innerHTML=`<b>${r.revealed?'정답 공개':d.perfect?'정확해요!':'정답 비교'} · 일치 단어 ${d.score}%</b><span class="tip">Enter 다음 문장</span>`;
+    $('#dictFeedback').innerHTML=`<b>${r.revealed?'정답 공개':d.perfect?'정확해요!':'정답 비교'} · 일치 ${CJK?'문자':'단어'} ${d.score}%</b><span class="tip">Enter 다음 문장</span>`;
   }
 }
 
@@ -1147,6 +1180,7 @@ function focusDict() {
 function dictEnter() {
   const r = dictRecords[recKey()] || {};
   if (r.checked) { goStep(1); return; }
+  if(learningMode==='click')return;
   if(learningMode==='quiz') { focusDict(); return; }
   if ((learningMode === 'type' || learningMode === 'quiz') && document.activeElement !== $('#dictInput') && !$('#dictInput').value.trim()) { focusDict(); return; }
   checkDict(false);
@@ -1244,7 +1278,7 @@ function isCovered(which) {
   return cfg.coverWhen === 'first' ? !heard : true;
 }
 const coversOrig = () => cfg.cover === 'orig' || cfg.cover === 'both';
-const tokensOf = t => String(t || '').trim().split(/\s+/).filter(Boolean);
+const tokensOf = studyTokens;
 const langName = () => { const o = $('#sTranslationLang').querySelector(`option[value="${cfg.translationLang}"]`); return o ? o.textContent : cfg.translationLang; };
 
 function renderCur() {
@@ -1413,7 +1447,8 @@ function merge(a, b) {
 function splitAt(k) {
   const s = sents[idx], toks = tokensOf(s.text), w = s.words || [];
   if (toks.length < 2 || k < 0 || k >= toks.length - 1) return;
-  const lt = toks.slice(0, k + 1).join(' '), rt = toks.slice(k + 1).join(' ');
+  let lt=joinStudy(toks.slice(0,k+1)),rt=joinStudy(toks.slice(k+1));
+  if(CJK){let at=0;for(const part of toks.slice(0,k+1)){const p=s.text.indexOf(part,at);if(p<0)break;at=p+part.length;}if(at>0&&at<s.text.length){lt=s.text.slice(0,at).trim();rt=s.text.slice(at).trim();}}
   const ratio = lt.length / (lt.length + rt.length);
   // 단어별 시간 정보가 있으면 그 시간으로, 단어 수가 달라졌으면 비슷한 위치의 시간으로, 없으면 글자 비율로 추정
   let L = [], R = [];
@@ -1490,21 +1525,23 @@ function csvCell(value) {
   return '"' + text.replace(/"/g, '""') + '"';
 }
 function buildSubtitleCsv(sentences) {
-  const rows = [['한국어 번역', STUDY_LABEL+' 자막']];
+  const rows = [['한국어', STUDY_LABEL+' 자막']];
   sentences.forEach(s => rows.push([s.tr?.ko ?? '', s.text]));
   return '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
-function exportSubtitleCsv() {
+function exportSubtitleCsv(onlyFav=false) {
   if (!doc || !sents.length) { toast('영상을 먼저 열어 주세요.'); return; }
   const lang = 'ko';
-  const blob = new Blob([buildSubtitleCsv(sents)], { type: 'text/csv;charset=utf-8' });
+  const rows=onlyFav?sents.filter((_,i)=>isFav(i)):sents;
+  if(!rows.length){toast('내보낼 즐겨찾기가 없습니다.');return;}
+  const blob = new Blob([buildSubtitleCsv(rows)], { type: 'text/csv;charset=utf-8' });
   const name = (doc.title || vid || 'subtitles').replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').slice(0, 100);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = name + '-' + lang + '.csv';
+  a.href = url; a.download = name + '-' + STUDY_LANG + '-' + lang + (onlyFav?'-favorites':'') + '.csv';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
-  toast('CSV 내보내기 · ' + sents.length + '개 문장');
+  toast('CSV 내보내기 · ' + rows.length + '개 문장');
 }
 
 function exportJson() {
@@ -1724,21 +1761,61 @@ $('#shadowModeBtn').onclick=()=>setLearningMode('shadow');
 $('#typeModeBtn').onclick=()=>setLearningMode('type');
 $('#voiceModeBtn').onclick=()=>setLearningMode('voice');
 $('#quizModeBtn').onclick=()=>setLearningMode('quiz');
+$('#clickModeBtn').onclick=()=>setLearningMode('click');
 $('#quizHintBtn').onclick=showQuizHint;
-$('#dictInput').addEventListener('input',()=>{
+$('#dictInput').addEventListener('compositionstart',()=>dictComposing=true);
+$('#dictInput').addEventListener('compositionend',()=>{dictComposing=false;handleDictInput();});
+function handleDictInput(){
+  if(dictComposing)return;
   if(learningMode==='quiz') { quizAccept($('#dictInput').value); return; }
   saveInput(); $('#dictFeedback').classList.add('hidden'); $('#dictHint').classList.remove('hidden'); $('#dictInput').classList.remove('compact');
   const ct=$('#curText'); ct.classList.remove('answer');
   ct.textContent='🔒 정답은 확인 후 표시됩니다.';
   if (cfg.dictTranslation !== 'always') $('#translatedText').classList.add('hidden');
   applyListBlur();
-});
+}
+$('#dictInput').addEventListener('input',e=>{if(!e.isComposing)handleDictInput();});
+
+function renderArrange(){
+ const expected=sents[idx]?.text||'', r=dictRecords[recKey()]||{}, key=vid+':'+idx+':'+expected;
+ const parts=studyTokens(expected).filter(x=>cleanStudy(x));
+ if(!arrangeState||arrangeState.key!==key){const order=parts.map((_,i)=>i);for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}if(order.length>1&&order.every((x,i)=>x===i))order.push(order.shift());arrangeState={key,order};}
+ const n=r.checked?parts.length:Math.min(r.arrangeCount||0,parts.length);
+ $('#arrangeAnswer').textContent=r.checked?expected:joinStudy(parts.slice(0,n))||'어구를 순서대로 선택하세요.';
+ const root=$('#arrangeChoices');root.replaceChildren();
+ if(!parts.length){root.textContent='배열할 어구가 없습니다.';return;}
+ // duplicate words can be selected interchangeably; consumed slots are tracked separately.
+ const used=Array.isArray(r.arrangeUsed)?r.arrangeUsed:[];
+ for(const i of arrangeState.order){const b=document.createElement('button');b.type='button';b.textContent=parts[i];b.disabled=!!r.checked||used.includes(i);b.onclick=()=>{if(cleanStudy(parts[i])!==cleanStudy(parts[n])){b.classList.add('quizWrong');setTimeout(()=>b.classList.remove('quizWrong'),220);return;}const next=n+1;const v={...r,arrangeCount:next,arrangeUsed:[...used,i],text:next===parts.length?expected:joinStudy(parts.slice(0,next)),checked:next===parts.length,revealed:false,perfect:next===parts.length,score:Math.round(next/parts.length*100)};dictRecords[recKey()]=v;saveDict();if(v.checked){markDone(idx,'click');renderCur();}else renderArrange();};root.append(b);}
+}
+if(STUDY_LANG==='ja') (function(){
+ const a=$('#dictInput'); a.lang='ja'; a.placeholder='일본어 문장을 입력하세요.'; a.autocapitalize='off'; a.spellcheck=false;
+ const baseDict={"あさごはん":["朝ご飯"],"ひるごはん":["昼ご飯"],"ばんごはん":["晩ご飯"],"つくえ":["机"],"いす":["椅子"],"まど":["窓"],"へや":["部屋"],"いえ":["家"],"にわ":["庭"],"みち":["道"],"みせ":["店"],"てがみ":["手紙"],"しんぶん":["新聞"],"ほん":["本"],"えんぴつ":["鉛筆"],"とけい":["時計"],"くつ":["靴"],"かさ":["傘"],"ふく":["服"],"さかな":["魚"],"にく":["肉"],"たまご":["卵"],"いぬ":["犬"],"ねこ":["猫"],"やま":["山"],"うみ":["海"],"はな":["花"],"はる":["春"],"なつ":["夏"],"ふゆ":["冬"],"うけつけ":["受付"],"あんない":["案内"],"こうじょう":["工場"],"きんじょ":["近所"],"こうつう":["交通"],"じこ":["事故"],"じしん":["地震"],"たいふう":["台風"],"きせつ":["季節"],"おんど":["温度"],"くうき":["空気"],"ぶんか":["文化"],"しゅうかん":["習慣"],"ようじ":["用事"],"つごう":["都合"],"るす":["留守"],"とちゅう":["途中"],"ふつう":["普通"],"とくべつ":["特別"],"あんぜん":["安全"],"きけん":["危険"],"むりょう":["無料"],"こしょう":["故障"],"しゅっぱつ":["出発"],"とうちゃく":["到着"],"のりかえ":["乗り換え"],"とどける":["届ける"],"ひろう":["拾う"],"なおす":["直す"],"くらべる":["比べる"],"えいきょう":["影響"],"かんきょう":["環境"],"じょうきょう":["状況"],"かだい":["課題"],"げんいん":["原因"],"けっか":["結果"],"もくてき":["目的"],"ほうほう":["方法"],"じょうけん":["条件"],"せいど":["制度"],"ちいき":["地域"],"しゃかい":["社会"],"けいざい":["経済"],"きぎょう":["企業"],"ぎじゅつ":["技術"],"しりょう":["資料"],"じょうほう":["情報"],"はんだん":["判断"],"ていあん":["提案"],"かいぜん":["改善"],"たいおう":["対応"],"きょうりょく":["協力"],"せきにん":["責任"],"じっし":["実施"],"さんか":["参加"],"ぞうか":["増加"],"げんしょう":["減少"],"ひかく":["比較"],"いじ":["維持"],"かいけつ":["解決"]};
+ const hira=t=>t.normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
+ const dict=new Map();
+ function add(j,r){if(!j||!r||!/[一-龯々]/.test(j))return;let k=hira(r),v=dict.get(k)||[];if(!v.includes(j))v.push(j);dict.set(k,v);}
+ for(const [r,words] of Object.entries(baseDict))for(const w of words)add(w,r);
+
+ function refreshDict(){}
+ const box=document.createElement('details');box.className='sw-jk';box.open=true;box.innerHTML='<summary>가상키보드 · 일본어 입력</summary><div class="sw-jk-row"></div><div class="sw-jk-grid"></div><div class="sw-jk-row"></div><div class="sw-jk-row"></div><p aria-live="polite"></p>';a.after(box);jpKeyboard=box;box.hidden=true;box.open=true;
+ const [tabs,grid,tools,candidates,help]=box.children.length===6?Array.from(box.children).slice(1):[];
+ let mode='hira',pos=0,end=0,composing=false;
+ function capture(){pos=a.selectionStart??a.value.length;end=a.selectionEnd??pos;}
+ jpKeyboardReset=()=>{pos=end=a.value.length;candidates.replaceChildren();help.textContent='가나 입력 후 한자 변환을 선택하세요.';};
+ for(const ev of ['focus','click','keyup','select','input'])a.addEventListener(ev,capture);
+ a.addEventListener('compositionstart',()=>composing=true);a.addEventListener('compositionend',()=>{composing=false;capture();});
+ function button(root,t,fn,active=false){let b=document.createElement('button');b.type='button';b.textContent=t;if(active)b.classList.add('active');b.addEventListener('pointerdown',e=>e.preventDefault());b.onclick=()=>{if(!a.disabled&&!a.readOnly&&!composing)fn();};root.append(b);}
+ function replace(t,start=pos,stop=end){if(a.disabled||composing)return;start=Math.min(start,a.value.length);stop=Math.min(stop,a.value.length);a.value=a.value.slice(0,start)+t+a.value.slice(stop);pos=end=start+t.length;a.setSelectionRange(pos,end);candidates.replaceChildren();help.textContent='';a.dispatchEvent(new Event('input',{bubbles:true}));}
+ function convert(){refreshDict();candidates.replaceChildren();let finish=Math.min(end,a.value.length),st=Math.min(pos,finish),text=a.value.slice(st,finish);if(st===finish){let m=a.value.slice(0,finish).match(/[ぁ-ゖァ-ヺー]+$/u);if(!m){help.textContent='가나를 입력하거나 변환할 범위를 선택하세요.';return;}text=m[0];st=finish-text.length;}let words=dict.get(hira(text))||[];if(!words.length&&pos===end){for(let i=1;i<text.length;i++){let v=dict.get(hira(text.slice(i)));if(v?.length){words=v;st+=i;break;}}}if(!words.length){help.textContent='변환 후보가 없습니다. 기기의 일본어 입력기를 이용하세요.';return;}help.textContent='변환 후보를 선택하세요.';for(const w of words)button(candidates,w,()=>replace(w,st,finish));}
+ function draw(){for(const el of [tabs,grid,tools,candidates])el.replaceChildren();for(const [m,t] of [['hira','ひらがな'],['kata','カタカナ'],['abc','ABC / 로마자']])button(tabs,t,()=>{mode=m;draw();},mode===m);let chars=mode==='abc'?[...'abcdefghijklmnopqrstuvwxyz0123456789-']:[...'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんがぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽぁぃぅぇぉっゃゅょゔー、。！？'];if(mode==='kata')chars=chars.map(c=>c.replace(/[ぁ-ゖ]/g,x=>String.fromCharCode(x.charCodeAt(0)+96)));for(const c of chars)button(grid,c,()=>replace(c));button(tools,'공백',()=>replace(' '));button(tools,'⌫ 지우기',()=>replace('',pos===end?Math.max(0,pos-1):pos,end));button(tools,'←',()=>{pos=end=Math.max(0,pos-1);a.setSelectionRange(pos,end);});button(tools,'→',()=>{pos=end=Math.min(a.value.length,end+1);a.setSelectionRange(pos,end);});button(tools,'한자 변환',convert);help.textContent='가나 입력 후 한자 변환을 선택하세요. 내장 단어장 기반 변환입니다.';}
+ draw();
+})();
 $('#dictCheckBtn').onclick=()=>checkDict(false);
 $('#dictRevealBtn').onclick=()=>checkDict(true);
 // 다시 풀기: 답을 지우고 문장을 한 번 더 들려줌 (키보드를 쓰는 중이면 입력칸으로 커서 이동)
 function retryDict() {
   if (learningMode === 'shadow') return;
-  stopMic(); delete dictRecords[recKey()]; saveDict(); answerPlain = false;
+  stopMic(); delete dictRecords[recKey()]; saveDict(); answerPlain = false;jpKeyboardKey='';
   dictChecked=false;dictRevealed=false;
   renderCur(); applyListBlur(); playSentence(idx);
 }
@@ -1747,7 +1824,7 @@ $('#dictRetryBtn').onclick=retryDict;
 // 완료율과 누적 학습 횟수는 유지한 채 선택 모드 답안을 지우고 1번부터 재학습
 function restartLearningMode() {
   if (!vid || !sents.length) { toast('먼저 영상을 열어주세요.'); return; }
-  if (learningMode === 'shadow') { toast('타이핑1·타이핑2·음성 인식 중 하나를 선택하세요.'); return; }
+  if (learningMode === 'shadow') { toast('타이핑1·타이핑2·문장 배열·음성 인식 중 하나를 선택하세요.'); return; }
   if (!confirm(`${MODES.find(x=>x[0]===learningMode)[1]}을(를) 1번 문장부터 다시 학습할까요?\n완료율과 누적 학습 횟수는 유지됩니다.`)) return;
   stopMic();stopAll();
   Object.keys(dictRecords).forEach(k=>{if(k.endsWith(':'+learningMode)) delete dictRecords[k]});
@@ -1886,7 +1963,8 @@ bind('#sPadB', 'padBefore', Number); bind('#sPadA', 'padAfter', Number); bind('#
 $('#sEdit').addEventListener('change', e => { editMode = e.target.value === '1'; splitting = false; textEditing = false; renderCur(); });
 $('#syncBtn').onclick = syncEdits;
 $('#exportBtn').onclick = exportJson;
-$('#csvBtn').onclick = exportSubtitleCsv;
+$('#csvBtn').onclick = ()=>exportSubtitleCsv(false);
+$('#favCsvBtn').onclick=()=>exportSubtitleCsv(true);
 $('#resetBtn').onclick = resetEdits;
 
 // GitHub 연결 설정
@@ -1910,6 +1988,7 @@ const keyIs = (e, l) => e.code === 'Key' + l.toUpperCase() || (e.key || '').toLo
 
 // 키보드 단축키
 document.addEventListener('keydown', e => {
+  if(e.isComposing||e.keyCode===229||dictComposing)return;
   kbMode = true;
   if ($('#playerScreen').classList.contains('hidden')) return;
   if (!$('#sheet').classList.contains('hidden') || !$('#addSheet').classList.contains('hidden')) return;
