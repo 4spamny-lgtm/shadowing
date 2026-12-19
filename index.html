@@ -205,6 +205,20 @@ textarea{resize:vertical}
 .row small{color:var(--sub)}
 .row .inp{flex:1;max-width:62%}
 .secTitle{margin:16px 0 0;font-size:14px;color:var(--sub)}
+  .sheetHead{position:sticky;top:0;background:var(--panel);z-index:1}
+.sec{border-bottom:1px solid var(--line)}
+.sec>summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;
+  padding:14px 0;font-size:15px;font-weight:600;list-style:none;user-select:none;-webkit-user-select:none}
+.sec>summary::-webkit-details-marker{display:none}
+.sec>summary::after{content:'⌄';color:var(--sub);font-weight:400}
+.sec[open]>summary::after{content:'⌃'}
+.sec .row:last-child{border-bottom:0}
+.sec>.small{margin:8px 0 10px}
+.btnRow{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 12px;border-bottom:1px solid var(--line)}
+.btnRow:last-child{border-bottom:0}
+.btnRow button{font-size:14px;padding:8px 11px}
+.rowLabel{padding:10px 0 6px}
+.rowLabel small{color:var(--sub)}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);
   background:rgba(0,0,0,.88);color:#fff;padding:10px 14px;border-radius:10px;font-size:14px;z-index:20;max-width:90vw;text-align:center;line-height:1.5}
 
@@ -369,53 +383,71 @@ textarea{resize:vertical}
 <!-- 설정 -->
 <div id="sheet" class="sheetBg hidden">
   <div class="sheet">
-    <div class="row"><b>설정</b><button id="closeSheet">닫기</button></div>
-    <div class="row"><span>반복 횟수</span>
-      <select id="sRepeat"><option value="1">1회</option><option value="2">2회</option><option value="3">3회</option><option value="5">5회</option></select></div>
-    <div class="row"><span>재생 속도</span>
-      <select id="sRate"><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1">1x</option><option value="1.25">1.25x</option></select></div>
-    <div class="row"><span>따라 말하기 시간<br><small>문장 길이 기준</small></span>
-      <select id="sGap"><option value="0">없음</option><option value="0.8">0.8배</option><option value="1">1배</option><option value="1.2">1.2배</option><option value="1.5">1.5배</option><option value="2">2배</option></select></div>
-    <div class="row"><span>자동으로 다음 문장</span>
-      <select id="sAuto"><option value="1">켜기</option><option value="0">끄기</option></select></div>
-    <div class="row"><span>딕테이션 번역 표시<br><small>타이핑1·타이핑2·음성 인식 모드에 적용</small></span>
-      <select id="sDictTranslation"><option value="after">정답 확인 후 표시</option><option value="always">항상 표시</option><option value="never">표시 안 함</option></select></div>
-    <div class="row"><span>자막 가리기</span>
-      <select id="sCover"><option value="none">모두 보기</option><option value="orig">원문 가리기</option><option value="trans">번역 가리기</option><option value="both">모두 가리기</option></select></div>
-    <div class="row"><span>가리는 방식<br><small>처음만: 한 번 들은 뒤 보여줌</small></span>
-      <select id="sCoverWhen"><option value="always">계속 가리기</option><option value="first">처음 들을 때만</option></select></div>
-    <p class="secTitle">이중자막</p>
-    <div class="row"><span>번역 언어</span><select id="sTranslationLang"><option value="ko">한국어</option><option value="en">영어</option><option value="ja">일본어</option><option value="zh-CN">중국어(간체)</option><option value="es">스페인어</option><option value="fr">프랑스어</option><option value="de">독일어</option></select></div>
-    <p class="small" id="translationInfo">번역이 저장된 언어만 표시됩니다. 추가 번역은 GitHub Actions의 '자막 번역'에서 생성할 수 있습니다.</p>
-    <div class="row"><span>문장 앞 여유</span>
-      <select id="sPadB"><option value="0">0초</option><option value="0.1">0.1초</option><option value="0.2">0.2초</option><option value="0.3">0.3초</option><option value="0.5">0.5초</option></select></div>
-    <div class="row"><span>문장 뒤 여유</span>
-      <select id="sPadA"><option value="0">0초</option><option value="0.1">0.1초</option><option value="0.2">0.2초</option><option value="0.3">0.3초</option><option value="0.5">0.5초</option></select></div>
-    <div class="row"><span>큰 글씨</span>
-      <select id="sBig"><option value="0">끄기</option><option value="1">켜기</option></select></div>
-    <div class="row"><span>문장 편집 모드</span>
-      <select id="sEdit"><option value="0">끄기</option><option value="1">켜기</option></select></div>
-    <div class="row"><span>편집한 문장<br><small>원래대로: 서버에 저장된 버전으로 되돌림</small></span>
-      <span><button id="syncBtn">모든 기기에 저장</button> <button id="exportBtn">JSON 내보내기</button> <button id="resetBtn">원래대로</button></span></div>
-    <p class="small">편집 내용은 먼저 이 기기에만 저장돼요. "모든 기기에 저장"을 누르면 GitHub의 영상 파일이 바뀌어서 다른 기기에도 1~2분 뒤 반영돼요.</p>
+    <div class="row sheetHead"><b>설정</b><button id="closeSheet">닫기</button></div>
 
-    <p class="secTitle">학습 기록 관리 · 현재 영상</p>
-    <div class="row"><span>처음부터 다시 학습<br><small>선택한 모드의 완료율을 유지하고 답안만 새로 시작</small></span><button id="restartModeBtn">처음부터 다시 학습</button></div>
-    <p class="small">모드별 전체 초기화는 해당 영상의 진행률과 답안을 삭제합니다. 다른 모드와 누적 학습 횟수는 유지됩니다.</p>
-    <div class="row"><span>타이핑1</span><button data-clear-mode="quiz">전체 초기화</button></div>
-    <div class="row"><span>타이핑2</span><button data-clear-mode="type">전체 초기화</button></div>
-    <div class="row"><span>문장 배열</span><button data-clear-mode="click">전체 초기화</button></div><div class="row"><span>음성 인식</span><button data-clear-mode="voice">전체 초기화</button></div>
-    <p class="secTitle">GitHub 연결 (영상 추가·삭제·편집 저장용, 이 기기에만 저장)</p>
-    <div class="row"><span>저장소</span>
-      <input id="sRepo" class="inp" placeholder="아이디/저장소" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
-    <div class="row"><span>토큰</span>
-      <input id="sToken" class="inp" type="password" placeholder="github_pat_..." autocapitalize="off" autocomplete="off" spellcheck="false"></div>
-    <div class="row"><button id="ghClear">연결 해제</button><button id="ghTest">연결 확인</button></div>
+    <details class="sec" open><summary>재생</summary>
+      <div class="row"><span>재생 속도</span>
+        <select id="sRate"><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1">1x</option><option value="1.25">1.25x</option></select></div>
+      <div class="row"><span>반복 횟수</span>
+        <select id="sRepeat"><option value="1">1회</option><option value="2">2회</option><option value="3">3회</option><option value="5">5회</option></select></div>
+      <div class="row"><span>따라 말하기 시간<br><small>문장 길이 기준</small></span>
+        <select id="sGap"><option value="0">없음</option><option value="0.8">0.8배</option><option value="1">1배</option><option value="1.2">1.2배</option><option value="1.5">1.5배</option><option value="2">2배</option></select></div>
+      <div class="row"><span>자동으로 다음 문장</span>
+        <select id="sAuto"><option value="1">켜기</option><option value="0">끄기</option></select></div>
+      <div class="row"><span>문장 앞 여유</span>
+        <select id="sPadB"><option value="0">0초</option><option value="0.1">0.1초</option><option value="0.2">0.2초</option><option value="0.3">0.3초</option><option value="0.5">0.5초</option></select></div>
+      <div class="row"><span>문장 뒤 여유</span>
+        <select id="sPadA"><option value="0">0초</option><option value="0.1">0.1초</option><option value="0.2">0.2초</option><option value="0.3">0.3초</option><option value="0.5">0.5초</option></select></div>
+    </details>
 
-    <p class="small">키보드: Space 재생/정지 · ← → 이전/다음 문장 · ↓ 다시 듣기(쉐도잉에서는 R도) · H 가린 자막 잠깐 보기 · F 즐겨찾기</p>
-    <p class="small">타이핑1·타이핑2·음성 인식: Alt+P(아이패드 Option+P) 재생/정지 · Enter 정답 확인, 한 번 더 Enter 다음 문장 · R 다시 풀기(답 지우고 다시 듣기) · Ctrl+Enter 정답 보기 · M 녹음 시작/종료 · I 입력칸으로 · Esc 입력칸 빠져나오기<br>
-    입력칸 안에서도: Ctrl+← → 이전/다음 문장 · Ctrl+↓ 다시 듣기</p>
-    <p class="small">정답 비교 색: 초록 맞은 단어 · 빨간 밑줄 빠뜨린 단어 · 노란 취소선 덧붙인 단어. 비교된 원문을 누르면 깨끗한 문장으로 볼 수 있어요.</p>
+    <details class="sec" open><summary>자막·화면</summary>
+      <div class="row"><span>자막 가리기<br><small>쉐도잉 모드</small></span>
+        <select id="sCover"><option value="none">모두 보기</option><option value="orig">원문 가리기</option><option value="trans">번역 가리기</option><option value="both">모두 가리기</option></select></div>
+      <div class="row"><span>가리는 방식<br><small>처음만: 한 번 들은 뒤 보여줌</small></span>
+        <select id="sCoverWhen"><option value="always">계속 가리기</option><option value="first">처음 들을 때만</option></select></div>
+      <div class="row"><span>번역 언어</span>
+        <select id="sTranslationLang"><option value="ko">한국어</option><option value="en">영어</option><option value="ja">일본어</option><option value="zh-CN">중국어(간체)</option><option value="es">스페인어</option><option value="fr">프랑스어</option><option value="de">독일어</option></select></div>
+      <div class="row"><span>딕테이션 번역 표시<br><small>타이핑1·타이핑2·음성 인식 모드</small></span>
+        <select id="sDictTranslation"><option value="after">정답 확인 후 표시</option><option value="always">항상 표시</option><option value="never">표시 안 함</option></select></div>
+      <div class="row"><span>큰 글씨</span>
+        <select id="sBig"><option value="0">끄기</option><option value="1">켜기</option></select></div>
+      <p class="small" id="translationInfo">번역이 저장된 언어만 표시됩니다. 추가 번역은 GitHub Actions의 '자막 번역'에서 생성할 수 있습니다.</p>
+    </details>
+
+    <details class="sec"><summary>문장 편집</summary>
+      <div class="row"><span>문장 편집 모드</span>
+        <select id="sEdit"><option value="0">끄기</option><option value="1">켜기</option></select></div>
+      <div class="rowLabel">편집한 문장<br><small>원래대로: 서버에 저장된 버전으로 되돌림</small></div>
+      <div class="btnRow"><button id="syncBtn">모든 기기에 저장</button><button id="exportBtn">JSON 내보내기</button><button id="resetBtn">원래대로</button></div>
+      <p class="small">편집 내용은 먼저 이 기기에만 저장돼요. "모든 기기에 저장"을 누르면 GitHub의 영상 파일이 바뀌어서 다른 기기에도 1~2분 뒤 반영돼요.</p>
+    </details>
+
+    <details class="sec"><summary>학습 기록</summary>
+      <div class="rowLabel">백업 · 모든 영상<br><small>진행률·답안·즐겨찾기·이어보기 위치</small></div>
+      <div class="btnRow"><button id="progExportBtn">내보내기</button><button id="progImportBtn">불러오기</button></div>
+      <input type="file" id="progFile" accept=".json,application/json" class="hidden">
+      <div class="rowLabel">처음부터 다시 학습 · 현재 영상<br><small>선택한 모드의 완료율은 유지하고 답안만 새로 시작</small></div>
+      <div class="btnRow"><button id="restartModeBtn">처음부터 다시 학습</button></div>
+      <div class="rowLabel">모드별 전체 초기화 · 현재 영상<br><small>해당 모드의 진행률과 답안을 삭제</small></div>
+      <div class="btnRow"><button data-clear-mode="quiz">타이핑1</button><button data-clear-mode="type">타이핑2</button><button data-clear-mode="click">문장 배열</button><button data-clear-mode="voice">음성 인식</button></div>
+      <p class="small">불러온 기록은 이 기기의 기록에 합쳐져요. GitHub 토큰은 백업에 포함되지 않아요. 초기화해도 다른 모드와 누적 학습 횟수는 유지됩니다.</p>
+    </details>
+
+    <details class="sec"><summary>GitHub 연결</summary>
+      <div class="row"><span>저장소</span>
+        <input id="sRepo" class="inp" placeholder="아이디/저장소" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+      <div class="row"><span>토큰</span>
+        <input id="sToken" class="inp" type="password" placeholder="github_pat_..." autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+      <div class="row"><button id="ghClear">연결 해제</button><button id="ghTest">연결 확인</button></div>
+      <p class="small">영상 추가·삭제와 편집 저장에 쓰여요. 이 기기에만 저장됩니다.</p>
+    </details>
+
+    <details class="sec"><summary>단축키·도움말</summary>
+      <p class="small"><b>공통</b> · Space 재생/정지 · ← → 이전/다음 문장 · ↓ 다시 듣기(쉐도잉에서는 R도) · H 가린 자막 잠깐 보기 · F 즐겨찾기</p>
+      <p class="small"><b>타이핑1·타이핑2·음성 인식</b> · Alt+P(아이패드 Option+P) 재생/정지 · Enter 정답 확인, 한 번 더 Enter 다음 문장 · R 다시 풀기 · Ctrl+Enter 정답 보기 · M 녹음 시작/종료 · I 입력칸으로 · Esc 입력칸 빠져나오기</p>
+      <p class="small"><b>입력칸 안에서</b> · Ctrl+← → 이전/다음 문장 · Ctrl+↓ 다시 듣기</p>
+      <p class="small"><b>정답 비교 색</b> · 초록 맞은 단어 · 빨간 밑줄 빠뜨린 단어 · 노란 취소선 덧붙인 단어. 비교된 원문을 누르면 깨끗한 문장으로 볼 수 있어요.</p>
+    </details>
   </div>
 </div>
 
@@ -2008,6 +2040,68 @@ $('#csvBtn').onclick = ()=>exportSubtitleCsv(false);
 $('#favCsvBtn').onclick=()=>exportSubtitleCsv(true);
 $('#resetBtn').onclick = resetEdits;
 
+  // ---------------------------------------------------------------- 학습 기록 내보내기·불러오기
+const PROG_RX = /^(?:lang:(?:ja|es|zh):)?shadow:(progress|attempts|dict|fav|pos):/;
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+
+function exportProgress() {
+  const data = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!PROG_RX.test(k)) continue;
+    try { data[k] = JSON.parse(localStorage.getItem(k)); } catch (e) {}
+  }
+  const n = Object.keys(data).length;
+  if (!n) { toast('내보낼 학습 기록이 없어요.'); return; }
+  const out = { app: 'shadowing-progress', version: 1, exported: new Date().toISOString(), data };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = 'shadowing-progress-' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  toast('학습 기록을 내보냈어요.');
+}
+
+function mergeProgress(type, mine, theirs) {
+  if (type === 'pos') return Number.isInteger(theirs) && theirs >= 0 ? theirs : mine;
+  if (!isObj(theirs)) return mine;
+  if (!isObj(mine)) return theirs;
+  const out = Object.assign({}, mine);
+  if (type === 'fav') return Object.assign(out, theirs);          // 즐겨찾기: 합집합
+  if (type === 'dict') {                                           // 답안: 더 최근 것
+    for (const k in theirs) if (!out[k] || (theirs[k]?.at || 0) > (out[k].at || 0)) out[k] = theirs[k];
+    return out;
+  }
+  for (const mode in theirs) {                                     // 완료·횟수: 큰 값
+    if (!isObj(theirs[mode])) continue;
+    out[mode] = Object.assign({}, isObj(out[mode]) ? out[mode] : {});
+    for (const k in theirs[mode]) out[mode][k] = Math.max(Number(out[mode][k]) || 0, Number(theirs[mode][k]) || 0);
+  }
+  return out;
+}
+
+async function importProgress(file) {
+  try {
+    const j = JSON.parse((await file.text()).replace(/^\ufeff/, ''));
+    if (!j || j.app !== 'shadowing-progress' || !isObj(j.data)) throw new Error('학습 기록 파일이 아니에요.');
+    const keys = Object.keys(j.data).filter(k => PROG_RX.test(k));
+    if (!keys.length) throw new Error('파일에 학습 기록이 없어요.');
+    if (!confirm('학습 기록을 불러와 이 기기의 기록과 합칠까요?')) return;
+    stopMic(); stopAll();
+    for (const k of keys) {
+      let mine = null; try { mine = JSON.parse(localStorage.getItem(k)); } catch (e) {}
+      const v = mergeProgress(k.match(PROG_RX)[1], mine, j.data[k]);
+      if (v != null) localStorage.setItem(k, JSON.stringify(v));
+    }
+    toast('학습 기록을 불러왔어요. 새로 고칩니다...');
+    setTimeout(() => location.reload(), 800);
+  } catch (e) { toast(e.message, 6000); }
+}
+
+$('#progExportBtn').onclick = exportProgress;
+$('#progImportBtn').onclick = () => $('#progFile').click();
+$('#progFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importProgress(f); });
+  
 // GitHub 연결 설정
 const saveGh = () => { store.set('shadow:gh', { repo: $('#sRepo').value.trim(), token: $('#sToken').value.trim() }); updateTool(); };
 $('#sRepo').addEventListener('change', saveGh);
