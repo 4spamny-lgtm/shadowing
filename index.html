@@ -1823,11 +1823,10 @@ $('#dictInput').addEventListener('input',e=>{if(!e.isComposing)handleDictInput()
 function renderArrange(){
  const expected=sents[idx]?.text||'', r=dictRecords[recKey()]||{}, key=vid+':'+idx+':'+expected;
  const parts=studyTokens(expected).filter(x=>cleanStudy(x));
- if(!arrangeState||arrangeState.key!==key){const order=parts.map((_,i)=>i);for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}if(order.length>1&&order.every((x,i)=>x===i))order.push(order.shift());arrangeState={key,order};}
+ if(!arrangeState||arrangeState.key!==key){const tx=i=>String(typeof parts[i]==='string'?parts[i]:(parts[i]&&(parts[i].text||parts[i].word))||'').replace(/^[^\p{L}\p{N}]+/u,'');const order=parts.map((_,i)=>i).sort((a,b)=>tx(a).localeCompare(tx(b),undefined,{sensitivity:'base'})||a-b);arrangeState={key,order};}
  const n=r.checked?parts.length:Math.min(r.arrangeCount||0,parts.length);
  $('#arrangeAnswer').textContent=r.checked?expected:joinStudy(parts.slice(0,n))||'어구를 순서대로 선택하세요.';
- const root=$('#arrangeChoices');root.replaceChildren();
- if(!parts.length){root.textContent='배열할 어구가 없습니다.';return;}
+ const root=$('#arrangeChoices');root.replaceChildren();if(!parts.length){root.textContent='배열할 어구가 없습니다.';return;}
  // duplicate words can be selected interchangeably; consumed slots are tracked separately.
  const used=Array.isArray(r.arrangeUsed)?r.arrangeUsed:[];
  for(const i of arrangeState.order){const b=document.createElement('button');b.type='button';b.textContent=parts[i];b.disabled=!!r.checked||used.includes(i);b.onclick=()=>{if(cleanStudy(parts[i])!==cleanStudy(parts[n])){b.classList.add('quizWrong');setTimeout(()=>b.classList.remove('quizWrong'),220);return;}const next=n+1;const v={...r,arrangeCount:next,arrangeUsed:[...used,i],text:next===parts.length?expected:joinStudy(parts.slice(0,next)),checked:next===parts.length,revealed:false,perfect:next===parts.length,score:Math.round(next/parts.length*100)};dictRecords[recKey()]=v;saveDict();if(v.checked){markDone(idx,'click');renderCur();}else renderArrange();};root.append(b);}
