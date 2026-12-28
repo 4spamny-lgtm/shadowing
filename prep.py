@@ -54,6 +54,7 @@ MIN_WORDS = 3       # 이보다 짧은 문장은 가까운 문장과 합침
 MERGE_GAP = 1.0     # 짧은 문장을 합칠 때 허용하는 최대 간격(초)
 PAUSE_GAP = 0.5     # 규칙 기반에서 문장 경계로 볼 쉼(초)
 MAX_WORD_DUR = 1.2  # 한 단어의 최대 길이(초)
+ZH_MIN_CHARS = 5    # [수정] 중국어: 이보다 짧은 자막 줄만 다음 줄과 합침
 
 LOCAL_ACCEPT = 180  # 로컬 모델: 한 번에 확정하는 단어 수
 LOCAL_CONTEXT = 40  # 로컬 모델: 뒤쪽 문맥으로 함께 보는 단어 수
@@ -143,8 +144,9 @@ def est_dur(word):
     return min(MAX_WORD_DUR, 0.2 + 0.08 * len(word))
 
 
-def parse_json3(data):
-    """json3 자막 → [단어, 시작초, 끝초] 목록"""
+def parse_json3(data, whole=False):  # [수정] whole 추가
+    """json3 자막 → [단어, 시작초, 끝초] 목록
+    whole=True면 자막 한 조각을 단어로 쪼개지 않고 통째로 유지 (중국어 수동 자막용)"""
     words = []
     for ev in data.get("events", []):
         segs = ev.get("segs")
@@ -160,6 +162,8 @@ def parse_json3(data):
         for k, (st, txt) in enumerate(pieces):
             nxt = pieces[k + 1][0] if k + 1 < len(pieces) else t_end
             toks = txt.split()
+            if whole:  # [수정] 자막 한 조각을 한 덩어리로
+                toks = [" ".join(toks)]
             span = max(nxt - st, 0.05 * len(toks))
             total = sum(len(t) for t in toks) or 1
             cur = st
@@ -171,7 +175,11 @@ def parse_json3(data):
     words.sort(key=lambda w: w[1])
     for i, w in enumerate(words):
         nxt = words[i + 1][1] if i + 1 < len(words) else float("inf")
-        w[2] = min(w[2], nxt, w[1] + est_dur(w[0]))
+        if whole:
+            # [수정] 통째로 둔 자막 줄은 단어 길이 추정으로 자르지 않음
+            w[2] = min(w[2], nxt)
+        else:
+            w[2] = min(w[2], nxt, w[1] + est_dur(w[0]))
         w[2] = max(w[2], w[1] + 0.05)
     return words
 
@@ -208,7 +216,7 @@ def supadata_get(path, params=None):
         url += "?" + urlencode(params)
     req = Request(url, headers={"x-api-key": key, "Accept": "application/json"})
     try:
-        with urlopen(req, timeout=45) as r:
+        with urlopen(req, timeout=120) as r:  # [수정] 45 → 120초
             return r.status, json.load(r)
     except HTTPError as e:
         detail = e.read(400).decode("utf-8", errors="replace")
@@ -241,11 +249,12 @@ def supadata_transcript(url, language):
     return data
 
 
-def timed_chunks_to_words(chunks):
+def timed_chunks_to_words(chunks, whole=False):  # [수정] whole 추가
     """Keep original chunk/token order; distribute time inside non-overlapping spans.
 
     A time overlap does not imply repeated speech. Never interleave or delete
     words based on estimated timestamps. Exact duplicate chunks are ignored.
+    whole=True keeps each caption chunk as a single token (Chinese: one cue = one unit).
     """
     import math
     blocks, seen = [], set()
@@ -255,6 +264,8 @@ def timed_chunks_to_words(chunks):
         toks = NOISE.sub(" ", html.unescape(str(chunk.get("text", "")))).split()
         if not toks:
             continue
+        if whole:  # [수정] 자막 한 줄을 한 덩어리로
+            toks = [" ".join(toks)]
         st = float(chunk.get("offset", 0)) / 1000
         dur = float(chunk.get("duration", 0)) / 1000
         if not math.isfinite(st) or not math.isfinite(dur) or st < 0 or dur <= 0:
@@ -284,16 +295,17 @@ def timed_chunks_to_words(chunks):
 
 def get_supadata_video(url, language):
     video_id = extract_video_id(url)
+    whole = language == "zh"  # [수정] 중국어는 자막 줄 단위 유지
     cache_dir = BASE / ".caption-cache"
     cache_path = cache_dir / f"{video_id}-{language}-native.json"
     if cache_path.exists():
         cached = json.loads(cache_path.read_text(encoding="utf-8"))
-        words = timed_chunks_to_words(cached["transcript"]["content"])
+        words = timed_chunks_to_words(cached["transcript"]["content"], whole=whole)  # [수정]
         if not words:
             raise RuntimeError("Cached transcript is empty; remove the cache file to refresh.")
         return cached["info"], words, cached["transcript"].get("lang") or language
     transcript = supadata_transcript(url, language)
-    words = timed_chunks_to_words(transcript["content"])
+    words = timed_chunks_to_words(transcript["content"], whole=whole)  # [수정]
     if not words:
         raise RuntimeError("외부 자막 API에 사용할 수 있는 자막 단어가 없습니다.")
     video_id = extract_video_id(url)
@@ -413,7 +425,9 @@ def cjk_sentence_ranges(words, language):
         pause = i+1 < len(expanded) and gap_after(expanded, i) >= 0.55
         # Soft bound at available caption boundaries; never merge short sentences.
         limit = chars >= (42 if language == "ja" else 36) or end-expanded[a][1] >= 12
-        if explicit or polite or pause or limit or i == len(expanded)-1:
+        # [수정] 중국어: 자막 한 줄 = 한 문장. 아주 짧은 줄만 다음 줄과 합침.
+        cue_end = language == "zh" and chars >= ZH_MIN_CHARS
+        if explicit or polite or pause or limit or cue_end or i == len(expanded)-1:
             ranges.append({"a":a, "b":i, "text":None})
             a, chars = i+1, 0
     return expanded, ranges
@@ -706,7 +720,9 @@ def process_video(url, seg, force):
             lang, kind = pick_subtitle(info, lang)
             if not lang:
                 raise RuntimeError("선택한 언어의 자막을 찾지 못했습니다.")
-            words = parse_json3(download_json3(url, lang, kind))
+            # [수정] 중국어 수동 자막은 자막 줄 단위를 유지
+            words = parse_json3(download_json3(url, lang, kind),
+                                whole=(seg.get("lang", "en") == "zh" and kind == "manual"))
             if not words:
                 raise RuntimeError("자막에서 단어를 찾지 못했습니다.")
         except Exception as e:
@@ -724,7 +740,7 @@ def process_video(url, seg, force):
 
     if seg.get("lang", "en") in {"ja", "zh"}:
         words, ranges = cjk_sentence_ranges(words, seg["lang"])
-        method = "cjk-sentences-v2"
+        method = "cjk-sentences-v3" if seg["lang"] == "zh" else "cjk-sentences-v2"  # [수정]
     elif seg.get("lang", "en") != "en":
         print("  비영어 언어: 규칙 기반 문장 분리를 사용합니다.")
         ranges, method = segment_rules(words), "rules"
